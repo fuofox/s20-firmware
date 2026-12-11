@@ -143,8 +143,8 @@ fix_default_set() {
     fi
 }
 
-# velocloud_5x0: applied in stage_post_install_package_fixes (after feeds are
-# fully installed; running this earlier can silently miss the feed dir).
+# Applied in stage_post_install_package_fixes (after feeds are fully
+# installed; running this earlier can silently miss the feed dir).
 apply_custom_feed_patches() {
     # istore home-page CPU temperature fallback (coreboot has no
     # thermal_zone0; C2558 coretemp exposes only temp2..temp5). A reject here
@@ -153,7 +153,7 @@ apply_custom_feed_patches() {
     if [[ ${LUCI_STACK:-none} == istore ]] &&
        [ -f "$istore_lua" ] && [ -f "$BASE_PATH/patches/istore_backend-lua.patch" ]; then
         (cd "$BUILD_DIR/feeds/custom_feed/luci-app-quickstart" && patch -p1 -N -r - -s < "$BASE_PATH/patches/istore_backend-lua.patch") \
-            && echo "Applied istore_backend.lua velocloud_5x0 patch" \
+            && echo "Applied istore_backend.lua CPU temperature fallback patch" \
             || echo "WARNING: istore_backend-lua.patch failed to apply cleanly - rebase needed" >&2
     fi
 
