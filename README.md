@@ -115,6 +115,26 @@ GitHub Actions 的手动构建也提供 `add_fragments` 与 `remove_fragments` �
 - Release 上传后执行 `make clean` 并删除目标构建目录、目标 staging、`bin` 和临时发布目录，但保留可复用的 host/toolchain 缓存。
 - 监听配置各保留最近 2 个 Release；维护任务清理过期普通缓存和已完成的工作流记录，并为每个配置保留最近 5 个成功指纹标记。
 
+### 固件产物命名
+
+所有云编译产物统一按 **品牌型号-固件类型-日期-构建编号** 命名，日期为 `YYYYMMDD`（东八区），构建编号取 GitHub Actions 的 `GITHUB_RUN_NUMBER`（递增，便于排序与追溯）。例如 `LongWu-S20P-ImmortalWrt-Closed-20261211-42`。
+
+| 配置 | 品牌型号 | 固件类型 | 前缀示例 |
+| --- | --- | --- | --- |
+| `S20P-WIFI-YES` | `LongWu-S20P` | `ImmortalWrt-Closed`（闭源 mtwifi） | `LongWu-S20P-ImmortalWrt-Closed-20261211-42` |
+| `S20P-WIFI-OPEN` | `LongWu-S20P` | `ImmortalWrt-Open`（开源 mt76） | `LongWu-S20P-ImmortalWrt-Open-20261211-42` |
+| `jdcloud_ipq60xx_libwrt` | `JDCloud-Athena` | `LiBwrt` | `JDCloud-Athena-LiBwrt-20261211-42` |
+| `jdcloud_ipq60xx_immwrt_honk` | `JDCloud-Athena` | `ImmortalWrt` | `JDCloud-Athena-ImmortalWrt-20261211-42` |
+
+应用范围与规则：
+
+- **固件文件**：`firmware/` 下的镜像与 manifest 重命名为 `<前缀>-<镜像类型后缀>`，保留上游的 `squashfs-sysupgrade` / `squashfs-factory` / `initramfs-kernel` / `fip` 等标识，例如 `...-42-squashfs-sysupgrade.bin`；设备 manifest 为 `<前缀>.manifest`。
+- **Release tag 与标题**：直接使用该前缀；按 `<品牌型号>-<固件类型>-` 前缀匹配并保留最近 2 个 Release，同时兼容旧格式 `<日期>_<model>` 的历史 tag。
+- **Actions artifact 名**：直接使用该前缀。
+- **kmod 归档**：`<前缀>-kmods.tar.gz`（仅两套雅典娜配置生成）。
+
+映射的唯一数据源是 `wrt_core/ci/firmware_naming.sh`，重命名由 `wrt_core/ci/rename_firmware.py` 在固件收集完成后执行。只有 CI 注入 `FIRMWARE_NAME_PREFIX` 时才重命名；**本地构建不设置该变量，保持上游原始文件名**。
+
 ## 5. 支持设备
 
 设备配置名来自 `wrt_core/compilecfg/` 和 `wrt_core/deconfig/` 中同名文件。当前支持：

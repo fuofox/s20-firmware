@@ -82,6 +82,13 @@ jobs:
           sanitize_cache_key_part() { printf '%s' "$1" | tr -c 'A-Za-z0-9_.-' '_'; }
           echo "ADD_CONFIG_FRAGMENTS_KEY=$(sanitize_cache_key_part "$RAW_ADD_CONFIG_FRAGMENTS")" >> $GITHUB_ENV
           echo "REMOVE_CONFIG_FRAGMENTS_KEY=$(sanitize_cache_key_part "$RAW_REMOVE_CONFIG_FRAGMENTS")" >> $GITHUB_ENV
+          # 统一命名：品牌型号-固件类型-YYYYMMDD-构建编号
+          source wrt_core/ci/firmware_naming.sh
+          export FIRMWARE_DATE=$(TZ=UTC-8 date +"%Y%m%d")
+          export BUILD_NUMBER="${GITHUB_RUN_NUMBER:-local}"
+          FIRMWARE_PREFIX=$(firmware_name_prefix "${{ inputs.model }}" "$FIRMWARE_DATE" "$BUILD_NUMBER")
+          echo "FIRMWARE_PREFIX=$FIRMWARE_PREFIX" >> $GITHUB_ENV
+          echo "FIRMWARE_NAME_PREFIX=$FIRMWARE_PREFIX" >> $GITHUB_ENV
 
       - name: Pre Clone
         run: ./wrt_core/pre_clone_action.sh ${{ inputs.model }}
@@ -186,7 +193,7 @@ jobs:
       - name: Upload Firmware
         uses: actions/upload-artifact@v7.0.1
         with:
-          name: ${{ env.BUILD_DATE }}_${{ inputs.model }}
+          name: ${{ env.FIRMWARE_PREFIX }}
           path: ./firmware/*.*
           retention-days: 3
           if-no-files-found: error

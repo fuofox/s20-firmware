@@ -705,6 +705,12 @@ if [[ $Dev == bq3588c_immwrt ]]; then
     )
 fi
 
+# 产物重命名：品牌型号-固件类型-日期-构建编号-<镜像类型后缀>
+# 仅当 CI 注入 FIRMWARE_NAME_PREFIX 时启用；本地构建保持上游原始文件名。
+if [[ -n ${FIRMWARE_NAME_PREFIX:-} ]]; then
+    python3 "$BASE_PATH/ci/rename_firmware.py" "$FIRMWARE_DIR" "$FIRMWARE_NAME_PREFIX"
+fi
+
 if [[ -d action_build ]]; then
     make clean
 fi

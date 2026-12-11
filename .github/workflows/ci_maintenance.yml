@@ -21,6 +21,9 @@ jobs:
   cleanup:
     runs-on: ubuntu-24.04
     steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.0
+
       - name: Prune Old Dependency Caches
         run: |
           set -euo pipefail
@@ -94,9 +97,13 @@ jobs:
       - name: Keep Recent Monitored Releases
         run: |
           set -euo pipefail
+          source wrt_core/ci/firmware_naming.sh
           for model in S20P-WIFI-YES S20P-WIFI-OPEN jdcloud_ipq60xx_libwrt jdcloud_ipq60xx_immwrt_honk; do
+            match_prefix=$(firmware_match_prefix "$model")
+            # 同时兼容旧格式 tag（<日期>_<model>），避免历史 Release 残留。
             gh release list --limit 100 --json tagName,publishedAt | \
-              jq -r --arg suffix "_$model" 'sort_by(.publishedAt) | reverse | map(select(.tagName | endswith($suffix))) | .[2:] | .[].tagName' | \
+              jq -r --arg p "$match_prefix" --arg suffix "_$model" \
+                'sort_by(.publishedAt) | reverse | map(select((.tagName | startswith($p)) or (.tagName | endswith($suffix)))) | .[2:] | .[].tagName' | \
               while read -r tag; do
                 if [[ -n "$tag" ]]; then
                   echo "Deleting release: $tag"
