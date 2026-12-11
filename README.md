@@ -11,6 +11,16 @@
 
 ---
 
+# 本仓库说明（龙物 S20P 定制版）
+
+本仓库是 `dqsq2e2/wrt_release` 的定制分支，专注 **龙物 S20P**（MT7986A / Filogic 830，2G+128G eMMC）固件，主用配置为 `S20P-WIFI-YES`。
+
+本分支相对上游的定制（LAN IP、主机名、菜单汉化、新增插件）集中记录在 [第 10 节](#10-龙物-s20p-定制说明)，插件源码与依赖见 [第 7 节](#7-三方插件)。
+
+> **驱动类型说明**：`S20P-WIFI-YES` 使用 `chasey-dev/immortalwrt-mt798x-rebase` 的 `25.12` 分支，是**联发科闭源 WiFi 驱动**（`kmod-mt_wifi` / `CONFIG_MTK_MT_WIFI=m` / `CONFIG_MTK_CHIP_MT7986=y`），并带 `kmod-mediatek_hnat` 硬件加速。配置名中的 `WIFI-YES` 即指闭源厂商驱动；开源 mt76 路线在本仓库中对应 `MEDIATEK-WIFI-YES`（`VIKINGYFY/immortalwrt` 的 `owrt` 分支），两者不要混用。
+
+---
+
 # 编译指南
 
 本仓库用于按设备配置自动拉取 OpenWrt / ImmortalWrt / LiBwrt 源码、应用自定义补丁与软件包配置，并输出固件到 `firmware/` 目录。
@@ -33,8 +43,8 @@ sudo bash -c 'bash <(curl -sL https://build-scripts.immortalwrt.org/init_build_e
 ## 3. 获取源码
 
 ```bash
-git clone https://github.com/dqsq2e2/wrt_release.git
-cd wrt_release
+git clone https://github.com/fuofox/s20-firmware.git
+cd s20-firmware
 ```
 
 ## 4. 编译用法
@@ -150,7 +160,9 @@ GitHub Actions 的手动构建也提供 `add_fragments` 与 `remove_fragments` �
 
 不同设备会使用不同上游源码，例如 `VIKINGYFY/immortalwrt`、`immortalwrt/immortalwrt`、`LiBwrt/openwrt-6.x`、`padavanonly/immortalwrt-mt798x` 或本仓库维护的特定分支。`BUILD_TARGET_SDK` 未配置时，容器构建默认使用 `immortalwrt/sdk:openwrt-25.12`。
 
-`S20L-WIFI-YES`、`S20P-WIFI-YES` 和 `S20-WIFI-NO` 均使用 `chasey-dev/immortalwrt-mt798x-rebase` 的 `25.12` 分支。两个 WiFi 配置分别只构建 S20L（AX4200）和 S20P（AX6000），避免不同无线规格共用全局 SKU；无 WiFi 配置继续一次构建 S20L、S20M、S20P。三项配置均保留 `docker_deps,honk` 默认片段，并独立监听上游变更、记录成功构建标记和发布固件。
+`S20L-WIFI-YES`、`S20P-WIFI-YES` 和 `S20-WIFI-NO` 均使用 `chasey-dev/immortalwrt-mt798x-rebase` 的 `25.12` 分支。两个 WiFi 配置分别只构建 S20L（AX4200）和 S20P（AX6000），避免不同无线规格共用全局 SKU；无 WiFi 配置继续一次构建 S20L、S20M、S20P。`S20L-WIFI-YES` 与 `S20-WIFI-NO` 保留 `docker_deps,honk` 默认片段；本仓库定制的 `S20P-WIFI-YES` 为 `docker_deps,honk,istore,wall_plugins`（新增插件集，详见第 10 节）。三项配置独立监听上游变更、记录成功构建标记和发布固件。
+
+`S20P-WIFI-YES` 的上游 `25.12` 分支为闭源厂商驱动路线：设备配置显式启用 `CONFIG_PACKAGE_kmod-mt_wifi=y`、`CONFIG_MTK_MT_WIFI=m`、`CONFIG_MTK_CHIP_MT7986=y`、`CONFIG_MTK_MT_WIFI_DRIVER_VERSION_7673=y`，并加载 `CONFIG_PACKAGE_kmod-mediatek_hnat=y`；开源 `mt76` 驱动在该配置中未启用。WiFi 固件版本固定为 `mt7986-fw-20260601`。
 
 `jdcloud_ax6000_immwrt_honk` 使用 `VIKINGYFY/immortalwrt` 的 `owrt` 分支，目标为 `jdcloud_re-cp-03`，通过 `EXPECTED_KERNEL=6.18` 检查内核主次版本，构建目录为 `immortalwrt-honk/`。原来的 `jdcloud_ax6000_immwrt` 继续使用 6.12 厂商驱动，两者独立保留。
 
@@ -196,6 +208,24 @@ ADD_CONFIG_FRAGMENTS=vantage REMOVE_CONFIG_FRAGMENTS=istore ./build.sh S20-WIFI-
 https://github.com/kenzok8/small-package.git
 ```
 
+本仓库新增的 Wall-WRT 风格插件由 `wall_plugins` 片段控制（构建开关 `WALL_PLUGINS_ENABLED`），源码通过 `wrt_core/modules/custom_feed.sh` 的 `custom_feed_sources` 同步到 custom feed：
+
+| 插件 | 配置项 | 源码仓库（分支 / 包路径） |
+| --- | --- | --- |
+| RE:HomeProxy | `luci-app-re-homeproxy` | `1andrevich/homeproxy-hiddify`（master，仓库根目录单包） |
+| momo | 默认不编入；`momo` / `luci-app-momo` 两行已注释 | `nikkinikki-org/OpenWrt-momo`（main） |
+| FullCombo Shark | `mihomo` + `luci-app-fchomo` | `fcshark-org/openwrt-fchomo`（master） |
+| Nikki RS | `nikki-rs` + `luci-app-nikki-rs` | `CHKayanami/OpenWrt-nikki-rs`（main） |
+| Honk | 由独立的 `honk` 片段负责 | `kenzok8/openwrt-honk` |
+| Tailscale | `tailscale` + `luci-app-tailscale-community` | `Tokisaki-Galaxy/luci-app-tailscale-community`（master） |
+| Cloudflared | `cloudflared` + `luci-app-cloudflared` | 上游源码内置 |
+| AdGuardHome | `luci-app-adguardhome`（核心在 UI 内下载） | small-package |
+| WireGuard | `kmod-wireguard` + `luci-proto-wireguard` + `wireguard-tools` | 源码内置 |
+
+同时开启透明代理依赖：`dnsmasq-full`、`kmod-inet-diag`、`kmod-nft-tproxy`、`kmod-nfnetlink-queue`、`kmod-tun`、`v2ray-geoip`、`v2ray-geosite` 等（均写在 `wrt_core/deconfig/fragments/wall_plugins.config`）。
+
+> momo 与 RE:HomeProxy 属同类透明代理，默认只编入 RE:HomeProxy。需要切换时打开 `wall_plugins.config` 中 momo 的两行 `CONFIG_PACKAGE_*=y`，并注释掉 RE:HomeProxy 对应行。Wall-WRT 对代理插件的 DNS / 启动健壮性补丁未移植（非编译必需，移植风险大于收益）。
+
 相关增删和同步逻辑位于 `wrt_core/update.sh` 编排的 `wrt_core/modules/` 静态阶段。配置片段只选择 Kconfig，不负责 clone 仓库、修改 feeds 或安装 feeds。
 
 ## 8. 项目结构说明
@@ -227,3 +257,36 @@ uci commit fwx
 ```
 
 第一条命令初始化缺失的配置。旧版如果没有 `/etc/config/fwx`，在 LuCI 的「启动项」启用 `appfilter`，再到应用过滤页面设置所需功能。
+
+## 10. 龙物 S20P 定制说明
+
+本节记录本仓库相对上游 `dqsq2e2/wrt_release` 的全部定制。`S20P-WIFI-YES` 的 `.ini` 默认片段为 `docker_deps,honk,istore,wall_plugins`。
+
+### 10.1 默认网络与主机名
+
+| 项目 | 默认值 | 覆盖方式 | 实现位置 |
+| --- | --- | --- | --- |
+| LAN IP | `192.168.8.1` | 环境变量 `LAN_ADDR` | `build.sh` → `wrt_core/update.sh` → `wrt_core/modules/target_fixes.sh` 的 `update_default_lan_addr()` |
+| 主机名 | `Wall-WRT` | 环境变量 `HOSTNAME_DEFAULT` | 同上，`update_default_hostname()` |
+
+两者均在构建时修改源码树的 `package/base-files/files/bin/config_generate`（首次启动配置生成器），而不是运行时的 `/etc/config/system`——后者会被生成器在首次启动时覆盖回去。主机名替换兼容 `system.@system[-1]` 与 `system.@system[0]` 两种写法；定位不到时仅输出警告，不中断编译。
+
+```bash
+HOSTNAME_DEFAULT=MyRouter LAN_ADDR=192.168.8.1 ./build.sh S20P-WIFI-YES config_preview
+```
+
+### 10.2 菜单汉化
+
+`wrt_core/modules/luci_fixes.sh` 的 `update_menu_location()` 对 custom feed、`feeds/luci`、iStore 三处源码树做文案替换：**Docker → 容器**、**iStore → 商城**。
+
+### 10.3 新增插件
+
+见 [第 7 节](#7-三方插件)。插件源码同步、Kconfig 选择和目录校验由构建开关 `WALL_PLUGINS_ENABLED` 统一控制，该开关由 `wall_plugins` 片段触发；开启时 `custom_feed.sh` 追加 5 个新源码仓库，`verify.sh` 追加对应包目录校验。
+
+### 10.4 云编译与发布
+
+```bash
+gh workflow run release_wrt.yml --repo fuofox/s20-firmware --field model=S20P-WIFI-YES
+```
+
+> 当前环境的 HTTP 代理会中断 `github.com` 的 git 连接，执行前需让 `no_proxy` / `NO_PROXY` 包含 `github.com,api.github.com,objects.githubusercontent.com,uploads.github.com`。
