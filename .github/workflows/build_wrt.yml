@@ -11,8 +11,9 @@ on:
         default: S20P-WIFI-YES
         options:
           - S20P-WIFI-YES
-          - jdcloud_ipq60xx_immwrt
+          - S20P-WIFI-OPEN
           - jdcloud_ipq60xx_libwrt
+          - jdcloud_ipq60xx_immwrt_honk
       add_fragments:
         required: false
         description: Add config fragments, comma separated

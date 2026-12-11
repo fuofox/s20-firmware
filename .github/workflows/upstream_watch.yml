@@ -9,11 +9,13 @@ on:
       - main
     paths:
       - "wrt_core/deconfig/S20P-WIFI-YES.config"
-      - "wrt_core/deconfig/jdcloud_ipq60xx_immwrt.config"
+      - "wrt_core/deconfig/S20P-WIFI-OPEN.config"
       - "wrt_core/deconfig/jdcloud_ipq60xx_libwrt.config"
+      - "wrt_core/deconfig/jdcloud_ipq60xx_immwrt_honk.config"
       - "wrt_core/compilecfg/S20P-WIFI-YES.ini"
-      - "wrt_core/compilecfg/jdcloud_ipq60xx_immwrt.ini"
+      - "wrt_core/compilecfg/S20P-WIFI-OPEN.ini"
       - "wrt_core/compilecfg/jdcloud_ipq60xx_libwrt.ini"
+      - "wrt_core/compilecfg/jdcloud_ipq60xx_immwrt_honk.ini"
       - "wrt_core/deconfig/compile_base.config"
       - "wrt_core/deconfig/fragments/**"
       - "wrt_core/modules/**"
@@ -33,10 +35,10 @@ on:
         type: choice
         default: all
         options:
-          - all
           - S20P-WIFI-YES
-          - jdcloud_ipq60xx_immwrt
+          - S20P-WIFI-OPEN
           - jdcloud_ipq60xx_libwrt
+          - jdcloud_ipq60xx_immwrt_honk
       force_build:
         description: Build even when the fingerprint was already released
         required: true

@@ -11,8 +11,9 @@ on:
         default: S20P-WIFI-YES
         options:
           - S20P-WIFI-YES
-          - jdcloud_ipq60xx_immwrt
+          - S20P-WIFI-OPEN
           - jdcloud_ipq60xx_libwrt
+          - jdcloud_ipq60xx_immwrt_honk
       add_fragments:
         required: false
         description: Add config fragments, comma separated
@@ -220,7 +221,7 @@ jobs:
           echo "===================================================="
 
       - name: Package Kmods
-        if: ${{ inputs.model != 'S20P-WIFI-YES' }}
+        if: ${{ inputs.model != 'S20P-WIFI-YES' && inputs.model != 'S20P-WIFI-OPEN' }}
         run: |
           if [ ! -d "./action_build/bin" ]; then
             echo "kmod source directory not found: ./action_build/bin" >&2
@@ -289,7 +290,7 @@ jobs:
           body_path: ./release_body.txt
 
       - name: Prune Old Monitored Releases
-        if: ${{ contains(fromJSON('["S20P-WIFI-YES","jdcloud_ipq60xx_immwrt","jdcloud_ipq60xx_libwrt"]'), inputs.model) }}
+        if: ${{ contains(fromJSON('["S20P-WIFI-YES","S20P-WIFI-OPEN","jdcloud_ipq60xx_libwrt","jdcloud_ipq60xx_immwrt_honk"]'), inputs.model) }}
         env:
           MODEL: ${{ inputs.model }}
         run: |
