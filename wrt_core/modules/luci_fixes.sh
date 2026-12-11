@@ -18,6 +18,30 @@ update_menu_location() {
     if [ -d "$(dirname "$tailscale_path")" ] && [ -f "$tailscale_path" ]; then
         sed -i 's/services/vpn/g' "$tailscale_path"
     fi
+
+    # 菜单/界面文案汉化：Docker -> 容器，iStore -> 商城。
+    # 同时覆盖 custom_feed 工作树和 feeds/luci 官方树，兼容两种来源。
+    local rename_roots=(
+        "$(get_custom_feed_worktree_dir)"
+        "$BUILD_DIR/feeds/luci/applications"
+        "$BUILD_DIR/feeds/istore"
+    )
+    local rename_root rename_file
+    for rename_root in "${rename_roots[@]}"; do
+        [ -d "$rename_root" ] || continue
+        while IFS= read -r rename_file; do
+            sed -i \
+                -e 's/_("Docker")/_("容器")/g' \
+                -e 's/_('\''Docker'\'')/_('\''容器'\'')/g' \
+                -e 's/"title": "Docker"/"title": "容器"/g' \
+                -e 's/_("iStore")/_("商城")/g' \
+                -e 's/_('\''iStore'\'')/_('\''商城'\'')/g' \
+                -e 's/"title": "iStore"/"title": "商城"/g' \
+                "$rename_file"
+        done < <(find "$rename_root" -type f \( -name '*.lua' -o -name '*.json' -o -name '*.js' -o -name '*.uc' \) \
+            \( -path '*dockerman*' -o -path '*store*' -o -path '*docker*' \) 2>/dev/null)
+    done
+    echo "菜单文案已汉化：Docker->容器，iStore->商城"
 }
 
 

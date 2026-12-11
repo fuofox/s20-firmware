@@ -209,6 +209,8 @@ EFFECTIVE_CONFIG_FRAGMENTS=()
 DOCKER_STACK_PATCHES_ENABLED=0
 DAED_PACKAGES_ENABLED=0
 HONK_PACKAGES_ENABLED=0
+WALL_PLUGINS_ENABLED=0
+LAN_ADDR="${LAN_ADDR:-192.168.8.1}"
 LUCI_STACK=none
 
 parse_fragment_csv() {
@@ -318,6 +320,12 @@ resolve_config_fragments() {
         HONK_PACKAGES_ENABLED=0
     fi
 
+    if fragment_in_list "wall_plugins" "${EFFECTIVE_CONFIG_FRAGMENTS[@]}"; then
+        WALL_PLUGINS_ENABLED=1
+    else
+        WALL_PLUGINS_ENABLED=0
+    fi
+
     LUCI_STACK=none
     if fragment_in_list istore "${EFFECTIVE_CONFIG_FRAGMENTS[@]}"; then
         LUCI_STACK=istore
@@ -341,6 +349,7 @@ print_config_fragment_summary() {
     echo "  Docker stack patches: $([[ $DOCKER_STACK_PATCHES_ENABLED == "1" ]] && echo enabled || echo skipped)"
     echo "  Daed packages: $([[ $DAED_PACKAGES_ENABLED == "1" ]] && echo enabled || echo skipped)"
     echo "  Honk packages: $([[ $HONK_PACKAGES_ENABLED == "1" ]] && echo enabled || echo skipped)"
+    echo "  Wall plugins: $([[ $WALL_PLUGINS_ENABLED == "1" ]] && echo enabled || echo skipped)"
     echo "  LuCI stack: $LUCI_STACK"
     if [[ -n $EXPECTED_KERNEL ]]; then
         echo "  Expected kernel: $EXPECTED_KERNEL"
@@ -586,6 +595,8 @@ fi
 DOCKER_STACK_PATCHES_ENABLED="$DOCKER_STACK_PATCHES_ENABLED" \
     DAED_PACKAGES_ENABLED="$DAED_PACKAGES_ENABLED" \
     HONK_PACKAGES_ENABLED="$HONK_PACKAGES_ENABLED" \
+    WALL_PLUGINS_ENABLED="$WALL_PLUGINS_ENABLED" \
+    LAN_ADDR="$LAN_ADDR" \
     LUCI_STACK="$LUCI_STACK" \
     "$BASE_PATH/update.sh" "$REPO_URL" "$REPO_BRANCH" "$BUILD_DIR" "$COMMIT_HASH"
 

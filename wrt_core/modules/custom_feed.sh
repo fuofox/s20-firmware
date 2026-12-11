@@ -618,6 +618,23 @@ install_custom_feed() {
         "dqsq2e2/luci-app-zTC1Control|https://github.com/dqsq2e2/luci-app-zTC1Control.git|main|luci-app-ztc1control"
     )
 
+    # Wall-WRT 风格插件：仅在 WALL_PLUGINS_ENABLED=1 时加入，避免影响其他设备。
+    if [[ ${WALL_PLUGINS_ENABLED:-0} == "1" ]]; then
+        custom_feed_sources+=(
+            "Wall-plugins/nikki-rs|https://github.com/CHKayanami/OpenWrt-nikki-rs.git|main|luci-app-nikki-rs nikki-rs clash-rs"
+            "Wall-plugins/fchomo|https://github.com/fcshark-org/openwrt-fchomo.git|master|luci-app-fchomo mihomo"
+            "Wall-plugins/momo|https://github.com/nikkinikki-org/OpenWrt-momo.git|main|momo luci-app-momo"
+            "Wall-plugins/tailscale-ui|https://github.com/Tokisaki-Galaxy/luci-app-tailscale-community.git|master|luci-app-tailscale-community"
+        )
+        required_feed_dirs+=(
+            luci-app-nikki-rs nikki-rs clash-rs
+            luci-app-fchomo mihomo
+            momo luci-app-momo
+            luci-app-re-homeproxy
+            luci-app-tailscale-community
+        )
+    fi
+
     case "${LUCI_STACK:-none}" in
         istore)
             required_feed_dirs+=(quickstart luci-app-quickstart)
@@ -728,6 +745,16 @@ install_custom_feed() {
             return 1
         fi
     done
+
+    # RE:HomeProxy 是单包仓库（Makefile 位于根目录），用专用函数同步。
+    if [[ ${WALL_PLUGINS_ENABLED:-0} == "1" ]]; then
+        if ! sync_repo_root_package_to_feed_dir \
+            "https://github.com/1andrevich/homeproxy-hiddify.git" "master" \
+            "$custom_feed_dir" "1andrevich/homeproxy-hiddify" "luci-app-re-homeproxy"; then
+            rm -rf "$custom_feed_dir"
+            return 1
+        fi
+    fi
 
     if [[ ${DAED_PACKAGES_ENABLED:-0} == "1" ]]; then
         fix_daede_luci_host_depends "$custom_feed_dir/luci-app-daede" || return 1

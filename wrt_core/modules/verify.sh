@@ -81,6 +81,14 @@ verify_custom_feed_installed_paths() {
     if [[ ${HONK_PACKAGES_ENABLED:-0} == "1" ]]; then
         required_package_dirs+=(honk luci-app-honk)
     fi
+    if [[ ${WALL_PLUGINS_ENABLED:-0} == "1" ]]; then
+        required_package_dirs+=(
+            luci-app-nikki-rs nikki-rs clash-rs
+            luci-app-fchomo mihomo
+            luci-app-re-homeproxy
+            luci-app-tailscale-community
+        )
+    fi
 
     custom_feed_name=$(get_custom_feed_name)
     custom_feed_package_dir=$(get_custom_feed_package_dir)
