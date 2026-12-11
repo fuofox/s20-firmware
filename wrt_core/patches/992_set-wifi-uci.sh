@@ -2,6 +2,48 @@
 
 board_name=$(cat /tmp/sysinfo/board_name)
 
+# 默认 SSID 命名，与 wrt_core/modules/target_fixes.sh 的
+# update_default_wifi_ssid()（闭源 mtwifi 构建期补丁）保持一致。
+XWALL_SSID_2G='XWall'
+XWALL_SSID_5G='XWall-5G'
+XWALL_SSID_5G8='XWall-6E'   # 雅典娜 5.8G (UNII-3, ch149+)
+XWALL_SSID_6G='XWall-6E'
+
+# 按频段/信道返回 SSID。雅典娜三频需把 5.2G 与 5.8G 分开命名。
+xwall_ssid() {
+	local band=$1 channel=$2
+	case "$band" in
+		2g) printf '%s' "$XWALL_SSID_2G" ;;
+		6g) printf '%s' "$XWALL_SSID_6G" ;;
+		5g)
+			if [ "$board_name" = "jdcloud,re-cs-02" ]; then
+				case "$channel" in
+					149|153|157|161|165) printf '%s' "$XWALL_SSID_5G8" ;;
+					*) printf '%s' "$XWALL_SSID_5G" ;;
+				esac
+			else
+				printf '%s' "$XWALL_SSID_5G"
+			fi
+			;;
+		*) printf '%s' "$XWALL_SSID_5G" ;;
+	esac
+}
+
+# 兜底：遍历所有 wifi-iface，按 device 的 band/channel 统一刷新 SSID。
+# uci-defaults 只在首次启动执行一次，不会覆盖用户后续修改。
+apply_xwall_ssid() {
+	local ifaces iface dev band channel ssid
+	ifaces=$(uci show wireless 2>/dev/null | sed -n 's/^wireless\.\([^.]*\)=wifi-iface$/\1/p')
+	for iface in $ifaces; do
+		dev=$(uci -q get wireless."$iface".device) || continue
+		[ -n "$dev" ] || continue
+		band=$(uci -q get wireless."$dev".band)
+		channel=$(uci -q get wireless."$dev".channel)
+		ssid=$(xwall_ssid "$band" "$channel")
+		[ -n "$ssid" ] && uci -q set wireless."$iface".ssid="$ssid"
+	done
+}
+
 configure_wifi() {
 	local radio=$1
 	local channel=$2
@@ -92,9 +134,10 @@ jdc_ax1800_pro_wifi_cfg() {
 }
 
 jdc_ax6600_wifi_cfg() {
-	configure_wifi 0 149 HE80 22 'JDC_AX6600_5G1' '12345678'
-	configure_wifi 1 1 HE20 22 'JDC_AX6600' '12345678'
-	configure_wifi 2 44 HE160 23 'JDC_AX6600_5G2' '12345678'
+	# radio0: 5.8G (ch149) / radio1: 2.4G (ch1) / radio2: 5.2G (ch44)
+	configure_wifi 0 149 HE80 22 "$XWALL_SSID_5G8" '12345678'
+	configure_wifi 1 1 HE20 22 "$XWALL_SSID_2G" '12345678'
+	configure_wifi 2 44 HE160 23 "$XWALL_SSID_5G" '12345678'
 }
 
 redmi_ax5_wifi_cfg() {
@@ -149,6 +192,10 @@ jdcloud,ax6600 | \
 	jdcloud,re-cs-02)
 	jdc_ax6600_wifi_cfg
 	;;
+clx,s20p | \
+	supergateway,s20p)
+	: # S20P 的 wireless 由 wifi config 生成，统一在下方 apply_xwall_ssid 处理
+	;;
 redmi,ax5 | \
 	redmi,ax5-jdcloud)
 	redmi_ax5_wifi_cfg
@@ -182,5 +229,7 @@ link,nn6000-v2)
 	;;
 esac
 
+# 统一兜底：覆盖机型函数未显式设置或 channel/band 与预设不一致的 iface。
+apply_xwall_ssid
 uci commit wireless
 /etc/init.d/network restart

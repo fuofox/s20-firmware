@@ -260,6 +260,43 @@ update_default_hostname() {
     echo "默认主机名已设为: $target"
 }
 
+update_default_wifi_ssid() {
+    # 默认 SSID 分两条链路，命名须一致（见 patches/992_set-wifi-uci.sh 顶部常量）：
+    # 1) 闭源 mtwifi (S20P-WIFI-YES)：首次启动由 mtwifi.uc 的
+    #    get_band_defaults() 生成 /etc/config/wireless，必须在构建期改源码；
+    #    /etc/config/wireless 生成晚于 uci-defaults，运行时改会被覆盖。
+    # 2) 其余 3 套 (mac80211/ath11k)：由 uci-defaults 992_set-wifi-uci.sh
+    #    在首次启动时设置；雅典娜 5.8G 单独命名 XWall-6E。
+    local mtwifi_uc="$BUILD_DIR/package/mtk/applications/mtwifi-cfg-ucode/files/lib/wifi/mtwifi.uc"
+    local dat_dir="$BUILD_DIR/package/mtk/drivers/wifi-profile/files/mt7986"
+    local count
+
+    if [ -f "$mtwifi_uc" ]; then
+        sed -i \
+            -e 's/ssid: "ImmortalWrt-2\.4G"/ssid: "XWall"/' \
+            -e 's/ssid: "ImmortalWrt-5G"/ssid: "XWall-5G"/' \
+            -e 's/ssid: "ImmortalWrt-6G"/ssid: "XWall-6E"/' \
+            "$mtwifi_uc"
+        count=$(grep -c 'ssid: "XWall' "$mtwifi_uc" 2>/dev/null || true)
+        if [ "$count" -lt 3 ]; then
+            echo "警告: mtwifi.uc 默认 SSID 仅替换 $count 处（预期 3 处），请检查上游写法" >&2
+        else
+            echo "闭源 mtwifi 默认 SSID 已设为 XWall / XWall-5G / XWall-6E"
+        fi
+    fi
+
+    # 兜底：L2 dat 的 SSID1 默认值。converter.uc 会用 uci 的 ssid 覆盖它，
+    # 但直接读 dat 的路径仍会用到该默认值。
+    if [ -d "$dat_dir" ]; then
+        local dat
+        for dat in "$dat_dir"/*.dat; do
+            [ -f "$dat" ] || continue
+            sed -i -e 's/^SSID1=MT7986_AX6000_2\.4G$/SSID1=XWall/' \
+                   -e 's/^SSID1=MT7986_AX6000_5G$/SSID1=XWall-5G/' "$dat"
+        done
+    fi
+}
+
 
 remove_something_nss_kmod() {
     local ipq_mk_path="$BUILD_DIR/target/linux/qualcommax/Makefile"

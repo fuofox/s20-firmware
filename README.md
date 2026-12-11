@@ -275,18 +275,35 @@ uci commit fwx
 
 本节记录本仓库相对上游 `dqsq2e2/wrt_release` 的全部定制。`S20P-WIFI-YES` 的 `.ini` 默认片段为 `docker_deps,honk,istore,wall_plugins`。
 
-### 10.1 默认网络与主机名
+### 10.1 默认网络、主机名与 WiFi 名称
 
 | 项目 | 默认值 | 覆盖方式 | 实现位置 |
 | --- | --- | --- | --- |
 | LAN IP | `192.168.8.1` | 环境变量 `LAN_ADDR` | `build.sh` → `wrt_core/update.sh` → `wrt_core/modules/target_fixes.sh` 的 `update_default_lan_addr()` |
 | 主机名 | `Wall-WRT` | 环境变量 `HOSTNAME_DEFAULT` | 同上，`update_default_hostname()` |
+| 默认 WiFi SSID | 见下表 | 修改 `992_set-wifi-uci.sh` 顶部常量 | `wrt_core/patches/992_set-wifi-uci.sh`（uci-defaults）+ `update_default_wifi_ssid()`（闭源 mtwifi 构建期补丁） |
 
-两者均在构建时修改源码树的 `package/base-files/files/bin/config_generate`（首次启动配置生成器），而不是运行时的 `/etc/config/system`——后者会被生成器在首次启动时覆盖回去。主机名替换兼容 `system.@system[-1]` 与 `system.@system[0]` 两种写法；定位不到时仅输出警告，不中断编译。
+LAN 与主机名均在构建时修改源码树的 `package/base-files/files/bin/config_generate`（首次启动配置生成器），而不是运行时的 `/etc/config/system`——后者会被生成器在首次启动时覆盖回去。主机名替换兼容 `system.@system[-1]` 与 `system.@system[0]` 两种写法；定位不到时仅输出警告，不中断编译。
 
 ```bash
 HOSTNAME_DEFAULT=MyRouter LAN_ADDR=192.168.8.1 ./build.sh S20P-WIFI-YES config_preview
 ```
+
+**默认 SSID 命名**（4 套配置一致，雅典娜三频额外区分两个 5G 频段）：
+
+| 频段 | S20P（闭源 / 开源） | 雅典娜（LiBwrt / ImmortalWrt） |
+| --- | --- | --- |
+| 2.4G | `XWall` | `XWall` |
+| 5.2G（ch 36–64 / 100–144） | `XWall-5G` | `XWall-5G` |
+| 5.8G（ch 149–165） | `XWall-5G` | `XWall-6E` |
+| 6G（仅驱动兜底值） | `XWall-6E` | `XWall-6E` |
+
+> 雅典娜 AX6600 的第三频是 5.8G 而非 6GHz 射频，`XWall-6E` 只是该频段的命名，不代表支持 WiFi 6E。
+
+实现分两条链路，命名值保持一致：
+
+- **其余 3 套（mac80211 / ath11k）**：`wrt_core/patches/992_set-wifi-uci.sh` 由 `fix_default_set()` 安装为 `992_set-wifi-uci.sh`。它按机型设置默认 SSID，并在 `uci commit wireless` 前用 `apply_xwall_ssid()` 遍历所有 `wifi-iface`，按 device 的 `band`/`channel` 统一刷新；`xwall_ssid()` 仅在 `jdcloud,re-cs-02` 下把 5.8G（ch 149+）映射为 `XWall-6E`。`clx,s20p` 与 `supergateway,s20p` 已加入 case。uci-defaults 只在首次启动执行一次，不会覆盖用户后续修改。
+- **闭源 mtwifi（`S20P-WIFI-YES`）**：`/etc/config/wireless` 由 `mtwifi.uc` 在 hotplug 阶段生成，晚于 uci-defaults，运行时修改会被覆盖。因此 `update_default_wifi_ssid()` 在构建期 patch `package/mtk/applications/mtwifi-cfg-ucode/files/lib/wifi/mtwifi.uc` 的 `get_band_defaults()`，并兜底 patch `wifi-profile/files/mt7986/*.dat` 的 `SSID1=`（converter 会用 uci 值覆盖 dat）。该函数由 `wrt_core/update.sh` 的 `stage_pre_install_source_fixes()` 调用；无 mtwifi 源码树的 3 套会静默跳过。
 
 ### 10.2 菜单汉化
 

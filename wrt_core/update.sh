@@ -127,6 +127,7 @@ stage_pre_install_source_fixes() {
 
     update_default_lan_addr
     update_default_hostname
+    update_default_wifi_ssid
     remove_something_nss_kmod
     update_affinity_script
     update_ath11k_fw
