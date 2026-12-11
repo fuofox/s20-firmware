@@ -40,6 +40,7 @@ case "$LUCI_STACK" in
         ;;
 esac
 LAN_ADDR="${LAN_ADDR:-192.168.8.1}"
+HOSTNAME_DEFAULT="${HOSTNAME_DEFAULT:-Wall-WRT}"
 DOCKER_STACK_PATCHES_ENABLED=${DOCKER_STACK_PATCHES_ENABLED:-0}
 DAED_PACKAGES_ENABLED=${DAED_PACKAGES_ENABLED:-0}
 HONK_PACKAGES_ENABLED=${HONK_PACKAGES_ENABLED:-0}
@@ -125,6 +126,7 @@ stage_pre_install_source_fixes() {
     fix_mk_def_depends
 
     update_default_lan_addr
+    update_default_hostname
     remove_something_nss_kmod
     update_affinity_script
     update_ath11k_fw

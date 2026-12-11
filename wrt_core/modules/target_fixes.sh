@@ -245,6 +245,21 @@ update_default_lan_addr() {
     fi
 }
 
+update_default_hostname() {
+    local CFG_PATH="$BUILD_DIR/package/base-files/files/bin/config_generate"
+    local target="${HOSTNAME_DEFAULT:-Wall-WRT}"
+    [ -f "$CFG_PATH" ] || return 0
+    # ImmortalWrt/OpenWrt 首次启动生成器里的写法为 @system[-1]（个别版本为 @system[0]）
+    local count
+    count=$(grep -cE "set system\.@system\[-?[01]\]\.hostname='[^']*'" "$CFG_PATH" 2>/dev/null || true)
+    if [ "$count" -lt 1 ]; then
+        echo "警告: 未在 config_generate 中定位默认 hostname，跳过主机名修改" >&2
+        return 0
+    fi
+    sed -i -E "s/(set system\.@system\[-?[01]\]\.hostname=')[^']*'/\1${target}'/" "$CFG_PATH"
+    echo "默认主机名已设为: $target"
+}
+
 
 remove_something_nss_kmod() {
     local ipq_mk_path="$BUILD_DIR/target/linux/qualcommax/Makefile"
