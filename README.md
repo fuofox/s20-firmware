@@ -21,12 +21,14 @@
 | --- | --- | --- | --- |
 | `S20P-WIFI-YES` | 龙物 S20P（AX6000） | 闭源 mtwifi + HNAT | `chasey-dev/immortalwrt-mt798x-rebase` 25.12 |
 | `S20P-WIFI-OPEN` | 龙物 S20P（AX6000） | 开源 mt76 | `VIKINGYFY/immortalwrt` owrt (6.18) |
-| `jdcloud_ipq60xx_libwrt` | 雅典娜(02) 单设备 | ath11k + NSS | `LiBwrt/openwrt-6.x` 25.12-nss |
+| `jdcloud_ipq60xx_libwrt` | 雅典娜(02) 单设备 | ath11k + NSS + Honk/eBPF | `LiBwrt/openwrt-6.x` 25.12-nss |
 | `jdcloud_ipq60xx_immwrt_honk` | 雅典娜(02) 单设备 | ath11k + NSS + Honk/eBPF | `laipeng668/immortalwrt` openwrt-25.12 (测试内核 6.18) |
+
+> **4 套配置均默认编译 Honk**（`honk` 片段），由 `kenzok8/openwrt-honk` 提供**预编译 core**（按 aarch64 架构解压发布包，无需本地 Rust/BPF 工具链），Doona 管理界面默认监听 `127.0.0.1:9527`。内核侧开启 `BPF` / `DEBUG_INFO_BTF` / `BPF_EVENTS` / `CGROUP_BPF` 等前置。`jdcloud_ipq60xx_libwrt` 保留 NSS 11.4 + ath11k NSS offload（参考 Wall-WRT 的 LibWrt 路线），与内核层 eBPF 前置不冲突。
 
 本分支相对上游的定制（LAN IP、主机名、菜单汉化、新增插件）集中记录在 [第 10 节](#10-龙物-s20p-定制说明)，插件源码与依赖见 [第 7 节](#7-三方插件)。
 
-> **驱动类型说明**：`S20P-WIFI-YES` 使用 `chasey-dev/immortalwrt-mt798x-rebase` 的 `25.12` 分支，是**联发科闭源 WiFi 驱动**（`kmod-mt_wifi` / `CONFIG_MTK_MT_WIFI=m` / `CONFIG_MTK_CHIP_MT7986=y`），并带 `kmod-mediatek_hnat` 硬件加速；`S20P-WIFI-OPEN` 走 `VIKINGYFY/immortalwrt` 的 `owrt` 分支，是**开源 mt76 驱动**，WiFi 由设备 `DEVICE_PACKAGES` 默认带入。两套雅典娜分别为 LiBwrt NSS（25.12-nss）和 laipeng668 ImmortalWrt NSS + Honk（测试内核 6.18，参考 Wall-WRT 方案：NSS 固件 12.5、关闭 NSS WiFi offload、走普通 ath11k、eBPF/BTF 数据面）。
+> **驱动类型说明**：`S20P-WIFI-YES` 使用 `chasey-dev/immortalwrt-mt798x-rebase` 的 `25.12` 分支，是**联发科闭源 WiFi 驱动**（`kmod-mt_wifi` / `CONFIG_MTK_MT_WIFI=m` / `CONFIG_MTK_CHIP_MT7986=y`），并带 `kmod-mediatek_hnat` 硬件加速；`S20P-WIFI-OPEN` 走 `VIKINGYFY/immortalwrt` 的 `owrt` 分支，是**开源 mt76 驱动**，WiFi 由设备 `DEVICE_PACKAGES` 默认带入。两套雅典娜均带 Honk：LiBwrt NSS（25.12-nss，NSS 固件 11.4 + WiFi offload）与 laipeng668 ImmortalWrt NSS（测试内核 6.18，参考 Wall-WRT 方案：NSS 固件 12.5、关闭 NSS WiFi offload、走普通 ath11k、eBPF/BTF 数据面）。差异仅在 NSS 固件版本与 WiFi offload 路线，eBPF/BTF 数据面一致。
 
 ---
 
@@ -121,10 +123,10 @@ GitHub Actions 的手动构建也提供 `add_fragments` 与 `remove_fragments` �
 | --- | --- | --- |
 | CLX | 龙物 S20P（AX6000，MT7986A，2G+128G eMMC）— 闭源 | `S20P-WIFI-YES` |
 | CLX | 龙物 S20P（AX6000）— 开源 mt76 | `S20P-WIFI-OPEN` |
-| 京东云 | 雅典娜(02)（`jdcloud_re-cs-02`）— LiBwrt NSS | `jdcloud_ipq60xx_libwrt` |
+| 京东云 | 雅典娜(02)（`jdcloud_re-cs-02`）— LiBwrt NSS + Honk | `jdcloud_ipq60xx_libwrt` |
 | 京东云 | 雅典娜(02)（`jdcloud_re-cs-02`）— ImmortalWrt NSS + Honk | `jdcloud_ipq60xx_immwrt_honk` |
 
-> 所有配置均只构建**单个设备**。S20P 两套分别对应闭源 mtwifi 与开源 mt76；两套雅典娜都只构建 `jdcloud_re-cs-02`，上游分别为 `LiBwrt/openwrt-6.x`（25.12-nss，无 Honk）和 `laipeng668/immortalwrt`（openwrt-25.12 + Honk，参考 Wall-WRT）。
+> 所有配置均只构建**单个设备**，且 4 套均默认编译 Honk。S20P 两套分别对应闭源 mtwifi 与开源 mt76；两套雅典娜都只构建 `jdcloud_re-cs-02`，上游分别为 `LiBwrt/openwrt-6.x`（25.12-nss + NSS 11.4 offload + Honk）和 `laipeng668/immortalwrt`（openwrt-25.12 + 测试内核 6.18 + Honk，参考 Wall-WRT）。
 
 示例：
 
@@ -148,7 +150,7 @@ GitHub Actions 的手动构建也提供 `add_fragments` 与 `remove_fragments` �
 | --- | --- | --- | --- |
 | `S20P-WIFI-YES` | `chasey-dev/immortalwrt-mt798x-rebase` | `25.12` | `docker_deps,honk,istore,wall_plugins` |
 | `S20P-WIFI-OPEN` | `VIKINGYFY/immortalwrt` | `owrt` | `docker_deps,honk,istore,wall_plugins` |
-| `jdcloud_ipq60xx_libwrt` | `LiBwrt/openwrt-6.x` | `25.12-nss` | `nss,docker_deps,proxy,istore` |
+| `jdcloud_ipq60xx_libwrt` | `LiBwrt/openwrt-6.x` | `25.12-nss` | `nss,honk,docker_deps,proxy,istore` |
 | `jdcloud_ipq60xx_immwrt_honk` | `laipeng668/immortalwrt` | `openwrt-25.12` | `honk,docker_deps,istore` |
 
 `BUILD_TARGET_SDK` 未配置时，容器构建默认使用 `immortalwrt/sdk:openwrt-25.12`。
@@ -158,7 +160,7 @@ GitHub Actions 的手动构建也提供 `add_fragments` 与 `remove_fragments` �
 `S20P-WIFI-OPEN` 走 `VIKINGYFY/immortalwrt` 的 `owrt` 分支（内核 6.18），**开源 mt76 驱动**，WiFi 由设备 `supergateway_s20p` 的 `DEVICE_PACKAGES` 默认带入，配置里不写显式驱动符号。插件片段与闭源版一致，仅驱动路线不同。
 
 两套雅典娜配置均针对 IPQ60xx 平台且**只构建雅典娜(02) 单设备** `jdcloud_re-cs-02`：
-- `jdcloud_ipq60xx_libwrt`：LiBwrt 25.12-nss 上游，启用 NSS 硬件加速（`nss` 片段）+ `docker_deps`、`proxy`、`istore`。
+- `jdcloud_ipq60xx_libwrt`：LiBwrt 25.12-nss 上游，启用 NSS 硬件加速（`nss` 片段）+ `honk`、`docker_deps`、`proxy`、`istore`。保留 NSS 固件 11.4 + ath11k NSS WiFi offload（参考 Wall-WRT 的 LibWrt 路线），同时由 `honk` 片段开启内核 eBPF/BTF 数据面；两者分处内核层与数据面，不冲突。
 - `jdcloud_ipq60xx_immwrt_honk`：`laipeng668/immortalwrt` openwrt-25.12 上游（参考 Wall-WRT 已验证方案），保留 NSS 固件 12.5 但关闭 NSS WiFi offload、走普通 ath11k WiFi；测试内核 6.18 提供 eBPF/BTF 数据面，配合 `honk` 片段编译 Honk + Doona 管理界面。构建时通过 `EXPECTED_KERNEL=6.18` 校验内核版本。
 
 构建时会按顺序组合配置：
@@ -174,7 +176,7 @@ GitHub Actions 的手动构建也提供 `add_fragments` 与 `remove_fragments` �
 - `vantage` 选择 Vantage 主主题与仪表盘，配套仅包含网络向导和网口配置的 QuickStart。不安装 NetWiz 或完整 QuickStart。主题适配包含 Docker、管控、网络向导和 iStore 的图标，以及 iStore 的四个侧边栏子菜单和顶部标签。此片段需要支持 ucode 主题的 LuCI；本地编译还需 Node.js 22.12 或以上的 22.x 版本及 npm。
 - 两套组合都带 Aurora 备用；两组都不选时使用 Bootstrap。
 - `proxy` 选择代理相关软件包，是否默认包含以各设备的 `CONFIG_FRAGMENTS` 为准。
-- `honk` 选择 honk、luci-app-honk、GeoIP/GeoSite 数据和 eBPF/BTF 依赖，并控制对应 custom_feed 源码同步与配置校验；`S20P-WIFI-YES`、`S20P-WIFI-OPEN`、`jdcloud_ipq60xx_immwrt_honk` 默认包含该片段。可通过 `REMOVE_CONFIG_FRAGMENTS=honk` 移除。
+- `honk` 选择 honk、luci-app-honk、GeoIP/GeoSite 数据和 eBPF/BTF 依赖，并控制对应 custom_feed 源码同步与配置校验；**4 套配置均默认包含该片段**。内核前置包含 `CONFIG_KERNEL_BPF=y`、`DEBUG_INFO_BTF`、`BPF_EVENTS`、`CGROUP_BPF` 等（参考 Wall-WRT 已验证方案）。可通过 `REMOVE_CONFIG_FRAGMENTS=honk` 移除。
 - `daed` 片段保留为可选项，选择 daed、luci-app-daede 和 eBPF/BTF 依赖，按需通过 `ADD_CONFIG_FRAGMENTS=daed` 使用。
 - IPQ60xx / IPQ807x 设备默认额外包含 `nss`。
 - 只有已显式选择 Dockerman 或明确适合运行 Docker 的设备默认包含 `docker_deps`，统一选择 `luci-app-dockerman`、`docker-compose` 及运行依赖，避免 NAND 空间紧张或无 USB 设备被默认加入 Docker 软件包。
