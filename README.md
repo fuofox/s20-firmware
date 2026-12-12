@@ -17,6 +17,49 @@
 
 ---
 
+# 固件使用说明
+
+## 默认登录信息
+
+| 项目 | 默认值 | 备注 |
+| --- | --- | --- |
+| 管理后台 | `http://192.168.8.1`（也可用 `http://Wall-WRT`） | LuCI 网页界面 |
+| 主机名 | `Wall-WRT` | 可用 `HOSTNAME_DEFAULT` 覆盖 |
+| 后台用户名 | `root` | SSH 同为 `root` |
+| 后台密码 | 首次启动为空 | 首次登录按页面提示设置，之后 SSH 使用同一密码 |
+| SSH 登录 | `ssh root@192.168.8.1` | `991_custom_settings` 已解除 dropbear 访问限制 |
+| LAN 地址 | `192.168.8.1` | 可用 `LAN_ADDR` 覆盖 |
+
+> 首次开机请立即修改后台密码。Release 正文同步给出 WiFi 密码、LAN 地址和主机名。
+
+### 默认 WiFi
+
+| 频段 | SSID | 密码 |
+| --- | --- | --- |
+| 2.4G | `XWall` | `12345678` |
+| 5G | `XWall-5G` | `12345678` |
+| 6G（仅驱动兜底值） | `XWall-6E` | `12345678` |
+
+> S20P 无 6GHz 射频，`XWall-6E` 只是驱动兜底命名。首次开机建议修改 WiFi 密码。
+
+## 内置插件清单
+
+两套配置的插件片段相同（差异仅在 WiFi 驱动）。菜单文案已汉化：**Docker → 容器**、**iStore → 商城**。
+
+| 分类 | 插件 / 菜单 |
+| --- | --- |
+| 代理与隧道 | RE:HomeProxy、Honk（Doona 界面 `127.0.0.1:9527`）、FullCombo Shark（mihomo + fchomo）、Nikki RS、OpenClash、Tailscale、Cloudflared、EasyTier、Axonhub、WireGuard、AdGuardHome |
+| 网络与加速 | TurboACC MTK、EQoS / EQoS-MTK、FullConeNAT Sonic、UPnP、vlmcsd、Lucky、autoreboot、WOL Ultra |
+| 容器与商店 | 容器（Dockerman）、docker-compose、商城（iStore）、QuickStart 首页 |
+| 存储与终端 | Samba4、mini 磁盘管理、TTYD、tingreader |
+| 界面 | Argon 主主题（含 Argon / Aurora 配置）、Aurora 备用主题、Bootstrap 内置主题 |
+| 仅闭源版 | mtwifi-cfg、TurboACC MTK、EQoS-MTK |
+| 可选（默认不编入） | PassWall（`proxy` 片段）、daed / daede（`daed` 片段）、Vantage 主题（`vantage` 片段）、momo（与 RE:HomeProxy 二选一） |
+
+> 精确包名见 `wrt_core/deconfig/*.config` 与 `wrt_core/deconfig/fragments/*.config`；插件源码仓库见 [第 7 节](#7-三方插件)。Release 正文按要求不列插件说明。
+
+---
+
 # 编译指南
 
 本仓库用于按设备配置自动拉取 OpenWrt / ImmortalWrt 源码、应用自定义补丁与软件包配置，并输出固件到 `firmware/` 目录。
