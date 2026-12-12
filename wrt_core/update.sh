@@ -121,6 +121,7 @@ stage_pre_install_source_fixes() {
     update_homeproxy
     fix_default_set
     update_golang
+    pin_custom_feed_golang_127
     restrict_x64_node_host_binary
     change_dnsmasq2full
     fix_mk_def_depends

@@ -38,6 +38,50 @@ update_golang() {
 }
 
 
+pin_custom_feed_golang_127() {
+    # golang-values.mk 的 GO_DEFAULT_VERSION 目前是 1.26，且 GO_HOST_VERSION 由
+    # PKG_BUILD_DEPENDS 里的 "golang%/host" 推导：只写 golang/host 的包会用
+    # staging_dir/hostpkg/lib/go-1.26/bin。axonhub 20261211 的 go.mod 要求
+    # go >= 1.27.4，CI 因此报
+    # "go: ../../go.mod requires go >= 1.27.4 (running go 1.26.11; GOTOOLCHAIN=local)"
+    # 并在 package/feeds/custom_feed/axonhub/compile 失败。
+    # 上游 packages feed 自带 golang1.27 (1.27.4)，显式钉版本即可，且不影响
+    # 其他包继续使用默认的 1.26 工具链。
+    local golang_values=./feeds/packages/lang/golang/golang-values.mk
+    local feed_dir=./feeds/custom_feed
+    local makefile pkg
+    local go127_packages=(axonhub)
+
+    if [[ ! -f ./feeds/packages/lang/golang/golang1.27/Makefile ]]; then
+        echo "警告：上游未提供 golang1.27 构建依赖，跳过 custom_feed Go 版本钉选。" >&2
+        return 0
+    fi
+    if [[ -f $golang_values ]] && grep -qE '^GO_DEFAULT_VERSION:=1\.27' "$golang_values"; then
+        echo "上游默认 Go 已是 1.27，无需钉选 custom_feed 包。"
+        return 0
+    fi
+
+    for pkg in "${go127_packages[@]}"; do
+        makefile="$feed_dir/$pkg/Makefile"
+        [[ -f $makefile ]] || continue
+        if grep -qE '^PKG_BUILD_DEPENDS.*golang1\.27/host' "$makefile"; then
+            echo "$pkg 已显式依赖 golang1.27/host，跳过。"
+            continue
+        fi
+        if ! grep -qE '^PKG_BUILD_DEPENDS.*\bgolang/host\b' "$makefile"; then
+            continue
+        fi
+        # \b 不会匹配 golang1.27/host，因此重复执行是幂等的。
+        sed -i '/^PKG_BUILD_DEPENDS/ s/\bgolang\/host\b/golang1.27\/host/' "$makefile"
+        if ! grep -qE '^PKG_BUILD_DEPENDS.*golang1\.27/host' "$makefile"; then
+            echo "错误：无法把 $pkg 的 Go 构建依赖钉到 golang1.27/host" >&2
+            return 1
+        fi
+        echo "已将 $pkg 的 Go 构建依赖由 golang/host 钉到 golang1.27/host。"
+    done
+}
+
+
 restrict_x64_node_host_binary() {
     local recipe=./feeds/packages/lang/node/node/Makefile
     # This recipe only provides an x86-64 archive. Other hosts build from source.
