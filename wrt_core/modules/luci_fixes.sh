@@ -19,29 +19,91 @@ update_menu_location() {
         sed -i 's/services/vpn/g' "$tailscale_path"
     fi
 
-    # 菜单/界面文案汉化：Docker -> 容器，iStore -> 商城。
-    # 同时覆盖 custom_feed 工作树和 feeds/luci 官方树，兼容两种来源。
-    local rename_roots=(
-        "$(get_custom_feed_worktree_dir)"
-        "$BUILD_DIR/feeds/luci/applications"
-        "$BUILD_DIR/feeds/istore"
+    echo "菜单位置已调整：Samba4 -> 服务，Tailscale -> VPN"
+}
+
+
+# ---------------------------------------------------------------------------
+# 菜单文案：网络向导 -> 向导、iStore -> 商店、Docker -> 容器
+#
+# 这三项都由 LuCI controller 的 _("...") 作为翻译键，最终显示值来自
+# po/zh-cn/*.po 编译出的 .lmo，所以必须同时改 controller 的键和 po 的 msgstr：
+# 只改源码字符串会被中文翻译覆盖，只改 po 又会在上游换键时失效。
+#
+# 两个必须避开的坑：
+#  1) custom_feed 是 src-link，feeds/custom_feed 只是符号链接，find 默认不
+#     跟随符号链接，因此不能用 find 遍历它；这里直接操作真实源目录的明确路径。
+#  2) update_dockerman() 会删掉并重新克隆 feeds/luci/applications/luci-app-dockerman，
+#     所以本函数必须在所有源码同步之后执行，见 update.sh 的
+#     stage_post_install_package_fixes() 末尾。
+# ---------------------------------------------------------------------------
+
+_luci_label_patch_lua() {
+    local file="$1" msgid="$2" label="$3"
+    [ -f "$file" ] || return 1
+
+    # 幂等：已替换过则直接算命中。
+    if grep -Fq "_(\"${label}\")" "$file"; then
+        return 0
+    fi
+    grep -Fq "_(\"${msgid}\")" "$file" || return 1
+
+    sed -i \
+        -e "s/_(\"${msgid}\")/_(\"${label}\")/g" \
+        -e "s/_('${msgid}')/_('${label}')/g" \
+        "$file"
+    grep -Fq "_(\"${label}\")" "$file"
+}
+
+
+_luci_label_patch_po() {
+    local file="$1" msgid="$2" label="$3"
+    [ -f "$file" ] || return 1
+
+    # msgid 与其 msgstr 相邻且均为单行（这三个条目在上游均为单行）。
+    local check='BEGIN { ok=0 }
+        $0 == "msgid \"" id "\"" { getline; if ($0 == "msgstr \"" lb "\"") ok=1 }
+        END { exit !ok }'
+    if awk -v id="$msgid" -v lb="$label" "$check" "$file"; then
+        return 0
+    fi
+    awk -v id="$msgid" '$0 == "msgid \"" id "\"" { found=1 } END { exit !found }' "$file" || return 1
+
+    sed -i "/^msgid \"${msgid}\"\$/{n;s/^msgstr \".*\"\$/msgstr \"${label}\"/;}" "$file"
+    awk -v id="$msgid" -v lb="$label" "$check" "$file"
+}
+
+
+apply_menu_label_overrides() {
+    local feed_dir
+    feed_dir="$(get_custom_feed_source_dir)"
+    local luci_apps="$BUILD_DIR/feeds/luci/applications"
+
+    # 格式：翻译键 | 目标中文 | controller (.lua) | 中文翻译 (.po)
+    local -a menu_labels=(
+        "NetworkGuide|向导|$feed_dir/luci-app-quickstart/luasrc/controller/quickstart.lua|$feed_dir/luci-app-quickstart/po/zh-cn/quickstart.po"
+        "iStore|商店|$feed_dir/luci-app-store/luasrc/controller/store.lua|$feed_dir/luci-app-store/src/po/zh-cn/iStore.po"
+        "Docker|容器|$luci_apps/luci-app-dockerman/luasrc/controller/dockerman.lua|$luci_apps/luci-app-dockerman/po/zh-cn/dockerman.po"
     )
-    local rename_root rename_file
-    for rename_root in "${rename_roots[@]}"; do
-        [ -d "$rename_root" ] || continue
-        while IFS= read -r rename_file; do
-            sed -i \
-                -e 's/_("Docker")/_("容器")/g' \
-                -e 's/_('\''Docker'\'')/_('\''容器'\'')/g' \
-                -e 's/"title": "Docker"/"title": "容器"/g' \
-                -e 's/_("iStore")/_("商城")/g' \
-                -e 's/_('\''iStore'\'')/_('\''商城'\'')/g' \
-                -e 's/"title": "iStore"/"title": "商城"/g' \
-                "$rename_file"
-        done < <(find "$rename_root" -type f \( -name '*.lua' -o -name '*.json' -o -name '*.js' -o -name '*.uc' \) \
-            \( -path '*dockerman*' -o -path '*store*' -o -path '*docker*' \) 2>/dev/null)
+
+    local entry msgid label lua_file po_file hits failed=0
+    for entry in "${menu_labels[@]}"; do
+        IFS='|' read -r msgid label lua_file po_file <<< "$entry"
+        hits=0
+        _luci_label_patch_lua "$lua_file" "$msgid" "$label" && hits=$((hits + 1))
+        _luci_label_patch_po "$po_file" "$msgid" "$label" && hits=$((hits + 1))
+        if (( hits == 0 )); then
+            echo "错误：菜单文案 ${msgid} -> ${label} 未命中任何源文件（${lua_file} / ${po_file}）" >&2
+            failed=1
+        else
+            echo "菜单文案已替换：${msgid} -> ${label}（命中 ${hits} 处）"
+        fi
     done
-    echo "菜单文案已汉化：Docker->容器，iStore->商城"
+
+    if (( failed != 0 )); then
+        echo "错误：菜单文案替换未全部生效，请检查上游包结构是否变化。" >&2
+        return 1
+    fi
 }
 
 

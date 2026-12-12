@@ -194,6 +194,8 @@ stage_post_install_package_fixes() {
     install_pbr_cmcc
     fix_pbr_ip_forward
     apply_custom_feed_patches
+    # 必须在所有源码同步/重克隆（尤其 update_dockerman）与补丁之后执行。
+    apply_menu_label_overrides
     # apply_hash_fixes
 }
 

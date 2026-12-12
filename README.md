@@ -44,13 +44,13 @@
 
 ## 内置插件清单
 
-两套配置的插件片段相同（差异仅在 WiFi 驱动）。菜单文案已汉化：**Docker → 容器**、**iStore → 商城**。
+两套配置的插件片段相同（差异仅在 WiFi 驱动）。菜单文案已汉化：**网络向导 → 向导**、**iStore → 商店**、**Docker → 容器**。
 
 | 分类 | 插件 / 菜单 |
 | --- | --- |
 | 代理与隧道 | RE:HomeProxy、Honk（Doona 界面 `127.0.0.1:9527`）、FullCombo Shark（mihomo + fchomo）、Nikki RS、OpenClash、Tailscale、Cloudflared、EasyTier、Axonhub、WireGuard、AdGuardHome |
 | 网络与加速 | TurboACC MTK、EQoS / EQoS-MTK、FullConeNAT Sonic、UPnP、vlmcsd、Lucky、autoreboot、WOL Ultra |
-| 容器与商店 | 容器（Dockerman）、docker-compose、商城（iStore）、QuickStart 首页 |
+| 容器与商店 | 容器（Dockerman）、docker-compose、商店（iStore）、QuickStart 首页 |
 | 存储与终端 | Samba4、mini 磁盘管理、TTYD、tingreader |
 | 界面 | Argon 主主题（含 Argon / Aurora 配置）、Aurora 备用主题、Bootstrap 内置主题 |
 | 仅闭源版 | mtwifi-cfg、TurboACC MTK、EQoS-MTK |
@@ -322,7 +322,9 @@ HOSTNAME_DEFAULT=MyRouter LAN_ADDR=192.168.8.1 ./build.sh S20P-WIFI-YES config_p
 
 ### 10.2 菜单汉化
 
-`wrt_core/modules/luci_fixes.sh` 的 `update_menu_location()` 对 custom feed、`feeds/luci`、iStore 三处源码树做文案替换：**Docker → 容器**、**iStore → 商城**。
+`wrt_core/modules/luci_fixes.sh` 的 `apply_menu_label_overrides()` 负责三项菜单文案：**网络向导 → 向导**、**iStore → 商店**、**Docker → 容器**。菜单位置调整仍由 `update_menu_location()` 负责（Samba4 → 服务、Tailscale → VPN）。
+
+这些名字由 LuCI controller 的 `_("...")` 作翻译键、再由 `po/zh-cn/*.po` 编译出的 `.lmo` 决定显示值，所以每组同时改 controller 的键与 po 的 `msgstr`；任一组一个文件都没命中就报错中断构建，避免静默失效。该函数在 `update.sh` 的 `stage_post_install_package_fixes()` 末尾执行——不能在 `update_menu_location()` 阶段做，因为 `update_dockerman()` 之后会删掉并重新克隆 `feeds/luci/applications/luci-app-dockerman`，且 `feeds/custom_feed` 是 src-link 符号链接，`find` 默认不跟随。
 
 ### 10.3 新增插件
 
