@@ -41,44 +41,58 @@ update_golang() {
 pin_custom_feed_golang_127() {
     # golang-values.mk 的 GO_DEFAULT_VERSION 目前是 1.26，且 GO_HOST_VERSION 由
     # PKG_BUILD_DEPENDS 里的 "golang%/host" 推导：只写 golang/host 的包会用
-    # staging_dir/hostpkg/lib/go-1.26/bin。axonhub 20261211 的 go.mod 要求
-    # go >= 1.27.4，CI 因此报
-    # "go: ../../go.mod requires go >= 1.27.4 (running go 1.26.11; GOTOOLCHAIN=local)"
-    # 并在 package/feeds/custom_feed/axonhub/compile 失败。
-    # 上游 packages feed 自带 golang1.27 (1.27.4)，显式钉版本即可，且不影响
-    # 其他包继续使用默认的 1.26 工具链。
-    local golang_values=./feeds/packages/lang/golang/golang-values.mk
-    local feed_dir=./feeds/custom_feed
-    local makefile pkg
-    local go127_packages=(axonhub)
+    # staging_dir/hostpkg/lib/go-1.26/bin。而 custom_feed 的新版本包已经陆续
+    # 要求 Go 1.27：
+    #   axonhub 20261211      → go.mod "go 1.27.4"
+    #   Xray-core 26.11.9    → go.mod "go >= 1.27"
+    # 二者分别让 S20P-WIFI-YES / jdcloud_ipq60xx_libwrt 在 compile 阶段报
+    # "go: ../../go.mod requires go >= 1.27.x (running go 1.26.11; GOTOOLCHAIN=local)"。
+    # 逐包打补丁会反复踩坑，所以扫描整个 custom_feed，把所有仍依赖默认
+    # golang/host 的 Go 包统一钉到上游自带的 golang1.27/host；Go 编译器向后
+    # 兼容，声明较低 go 版本的包照样能用 1.27 构建。feeds/packages 上游包
+    # 保持原样（其中 cloudflared/tailscale 本就显式使用 golang1.27/host）。
+    local golang_dir=./feeds/packages/lang/golang
+    local makefile pkg pinned=0
+    local scan_dirs=()
 
-    if [[ ! -f ./feeds/packages/lang/golang/golang1.27/Makefile ]]; then
+    if [[ ! -f $golang_dir/golang1.27/Makefile ]]; then
         echo "警告：上游未提供 golang1.27 构建依赖，跳过 custom_feed Go 版本钉选。" >&2
         return 0
     fi
-    if [[ -f $golang_values ]] && grep -qE '^GO_DEFAULT_VERSION:=1\.27' "$golang_values"; then
+    if [[ -f $golang_dir/golang-values.mk ]] && grep -qE '^GO_DEFAULT_VERSION:=1\.27' "$golang_dir/golang-values.mk"; then
         echo "上游默认 Go 已是 1.27，无需钉选 custom_feed 包。"
         return 0
     fi
 
-    for pkg in "${go127_packages[@]}"; do
-        makefile="$feed_dir/$pkg/Makefile"
-        [[ -f $makefile ]] || continue
-        if grep -qE '^PKG_BUILD_DEPENDS.*golang1\.27/host' "$makefile"; then
-            echo "$pkg 已显式依赖 golang1.27/host，跳过。"
-            continue
-        fi
-        if ! grep -qE '^PKG_BUILD_DEPENDS.*\bgolang/host\b' "$makefile"; then
-            continue
-        fi
+    # install_custom_feed 先写 src-link 源目录 ./custom_feed，再执行
+    # ./scripts/feeds update 生成 ./feeds/custom_feed 工作树；两处都可能是
+    # install_feeds 读取的 Makefile，因此都扫描（同目录时第二次会幂等跳过）。
+    [[ -d ./custom_feed ]] && scan_dirs+=(./custom_feed)
+    [[ -d ./feeds/custom_feed ]] && scan_dirs+=(./feeds/custom_feed)
+    if [[ ${#scan_dirs[@]} -eq 0 ]]; then
+        echo "警告：未找到 custom_feed 源码树，跳过 Go 版本钉选。" >&2
+        return 0
+    fi
+
+    while IFS= read -r makefile; do
+        grep -qE '^PKG_BUILD_DEPENDS.*golang1\.27/host' "$makefile" && continue
+        grep -qE '^PKG_BUILD_DEPENDS.*\bgolang/host\b' "$makefile" || continue
         # \b 不会匹配 golang1.27/host，因此重复执行是幂等的。
         sed -i '/^PKG_BUILD_DEPENDS/ s/\bgolang\/host\b/golang1.27\/host/' "$makefile"
         if ! grep -qE '^PKG_BUILD_DEPENDS.*golang1\.27/host' "$makefile"; then
-            echo "错误：无法把 $pkg 的 Go 构建依赖钉到 golang1.27/host" >&2
+            echo "错误：无法把 $makefile 的 Go 构建依赖钉到 golang1.27/host" >&2
             return 1
         fi
-        echo "已将 $pkg 的 Go 构建依赖由 golang/host 钉到 golang1.27/host。"
-    done
+        pkg=$(basename "$(dirname "$makefile")")
+        echo "已把 $pkg 的 Go 构建依赖由 golang/host 钉到 golang1.27/host。"
+        pinned=$((pinned + 1))
+    done < <(find -L "${scan_dirs[@]}" -maxdepth 2 -type f -name Makefile -print 2>/dev/null | sort -u)
+
+    if [[ $pinned -eq 0 ]]; then
+        echo "custom_feed 中没有仍依赖默认 golang/host 的 Go 包。"
+    else
+        echo "共 $pinned 个 custom_feed Go 包改用 golang1.27/host。"
+    fi
 }
 
 
