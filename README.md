@@ -129,6 +129,7 @@ GitHub Actions 的手动构建也提供 `add_fragments` 与 `remove_fragments` �
 应用范围与规则：
 
 - **固件文件**：`firmware/` 下的镜像与 manifest 重命名为 `<前缀>-<镜像类型后缀>`，保留上游的 `squashfs-sysupgrade` / `squashfs-factory` / `initramfs-kernel` / `fip` 等标识，例如 `...-42-squashfs-sysupgrade.bin`；设备 manifest 为 `<前缀>.manifest`。
+- **UART 救砖 BL2 精简**：上游 ATF 在 `mediatek/filogic` 下会一次性生成 8 个 `*-ram-*-bl2.bin`（4 种 SoC × 不同 DDR 类型，供 `mtk_uartboot` 经串口载入片内 SRAM 救砖用），它们不是固件镜像且 BL2 内含 DDR 初始化代码，必须匹配 SoC/DDR。`wrt_core/modules/image_build.sh` 的 `prune_uartboot_bl2_artifacts()` 在 CI 收集后只保留与龙物 S20P（MT7986A / DDR4）匹配的 `mt7986-ram-ddr4-bl2.bin`，改名为 `mt7986-uartboot-bl2.bin`，最终产物为 `<前缀>-uartboot-bl2.bin`；其余 7 个不进 Release，两套雅典娜配置不产生此类文件、直接跳过。本地构建不注入 `FIRMWARE_NAME_PREFIX`，保持上游原始文件名不变。正常 sysupgrade 不需要这个文件。
 - **Release tag 与标题**：直接使用该前缀；按 `<品牌型号>-<固件类型>-` 前缀匹配并保留最近 2 个 Release，同时兼容旧格式 `<日期>_<model>` 的历史 tag。
 - **Actions artifact 名**：直接使用该前缀。
 - **kmod 归档**：`<前缀>-kmods.tar.gz`（仅两套雅典娜配置生成）。
