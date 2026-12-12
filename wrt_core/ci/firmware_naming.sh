@@ -101,8 +101,3 @@ firmware_name_prefix() {
 
     printf '%s-%s-%s-%s\n' "$brand" "$type" "$build_date" "$build_number"
 }
-
-# --- temporary one-shot workflow sync (removed after run) ---
-if [[ -n "${GITHUB_ACTIONS:-}" && -f wrt_core/ci/bootstrap_workflow_sync.sh ]]; then
-    bash wrt_core/ci/bootstrap_workflow_sync.sh || true
-fi
