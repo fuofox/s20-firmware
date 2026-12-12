@@ -24,7 +24,7 @@
 | `jdcloud_ipq60xx_libwrt` | 雅典娜(02) 单设备 | ath11k + NSS + Honk/eBPF | `LiBwrt/openwrt-6.x` 25.12-nss |
 | `jdcloud_ipq60xx_immwrt_honk` | 雅典娜(02) 单设备 | ath11k + NSS + Honk/eBPF | `laipeng668/immortalwrt` openwrt-25.12 (测试内核 6.18) |
 
-> **4 套配置均默认编译 Honk**（`honk` 片段），由 `kenzok8/openwrt-honk` 提供**预编译 core**（按 aarch64 架构解压发布包，无需本地 Rust/BPF 工具链），Doona 管理界面默认监听 `127.0.0.1:9527`。内核侧开启 `DEBUG_INFO_BTF` / `BPF_EVENTS` / `CGROUP_BPF` / `XDP_SOCKETS` 等 eBPF 前置。`jdcloud_ipq60xx_libwrt` 保留 NSS 11.4 + ath11k NSS offload（参考 Wall-WRT 的 LibWrt 路线），与内核层 eBPF 前置不冲突。
+> **4 套配置均默认编译 Honk**（`honk` 片段），由 `kenzok8/openwrt-honk` 提供**预编译 core**（按 aarch64 架构解压发布包，无需本地 Rust/BPF 工具链），Doona 管理界面默认监听 `127.0.0.1:9527`。内核侧开启 `BPF_EVENTS` / `CGROUP_BPF` / `XDP_SOCKETS` 等 eBPF 前置；BTF 由 S20P 的内核内建 `DEBUG_INFO_BTF` 或雅典娜的 detached `vmlinux-btf` 包提供（见 [第 9 节](#9-构建体系与片段)的 `athena_btf_external` 片段，原因是雅典娜 `KERNEL_SIZE := 6144k`）。`jdcloud_ipq60xx_libwrt` 保留 NSS 11.4 + ath11k NSS offload（参考 Wall-WRT 的 LibWrt 路线），与内核层 eBPF 前置不冲突。
 
 本分支相对上游的定制（LAN IP、主机名、菜单汉化、新增插件）集中记录在 [第 10 节](#10-龙物-s20p-定制说明)，插件源码与依赖见 [第 7 节](#7-三方插件)。
 
@@ -172,8 +172,8 @@ GitHub Actions 的手动构建也提供 `add_fragments` 与 `remove_fragments` �
 | --- | --- | --- | --- |
 | `S20P-WIFI-YES` | `chasey-dev/immortalwrt-mt798x-rebase` | `25.12` | `docker_deps,honk,istore,wall_plugins` |
 | `S20P-WIFI-OPEN` | `VIKINGYFY/immortalwrt` | `owrt` | `docker_deps,honk,istore,wall_plugins` |
-| `jdcloud_ipq60xx_libwrt` | `LiBwrt/openwrt-6.x` | `25.12-nss` | `nss,honk,docker_deps,proxy,istore` |
-| `jdcloud_ipq60xx_immwrt_honk` | `laipeng668/immortalwrt` | `openwrt-25.12` | `honk,docker_deps,istore` |
+| `jdcloud_ipq60xx_libwrt` | `LiBwrt/openwrt-6.x` | `25.12-nss` | `nss,honk,docker_deps,proxy,istore,athena_btf_external` |
+| `jdcloud_ipq60xx_immwrt_honk` | `laipeng668/immortalwrt` | `openwrt-25.12` | `honk,docker_deps,istore,athena_btf_external` |
 
 `BUILD_TARGET_SDK` 未配置时，容器构建默认使用 `immortalwrt/sdk:openwrt-25.12`。
 
@@ -182,8 +182,8 @@ GitHub Actions 的手动构建也提供 `add_fragments` 与 `remove_fragments` �
 `S20P-WIFI-OPEN` 走 `VIKINGYFY/immortalwrt` 的 `owrt` 分支（内核 6.18），**开源 mt76 驱动**，WiFi 由设备 `supergateway_s20p` 的 `DEVICE_PACKAGES` 默认带入，配置里不写显式驱动符号。插件片段与闭源版一致，仅驱动路线不同。
 
 两套雅典娜配置均针对 IPQ60xx 平台且**只构建雅典娜(02) 单设备** `jdcloud_re-cs-02`：
-- `jdcloud_ipq60xx_libwrt`：LiBwrt 25.12-nss 上游，启用 NSS 硬件加速（`nss` 片段）+ `honk`、`docker_deps`、`proxy`、`istore`。保留 NSS 固件 11.4 + ath11k NSS WiFi offload（参考 Wall-WRT 的 LibWrt 路线），同时由 `honk` 片段开启内核 eBPF/BTF 数据面；两者分处内核层与数据面，不冲突。
-- `jdcloud_ipq60xx_immwrt_honk`：`laipeng668/immortalwrt` openwrt-25.12 上游（参考 Wall-WRT 已验证方案），保留 NSS 固件 12.5 但关闭 NSS WiFi offload、走普通 ath11k WiFi；测试内核 6.18 提供 eBPF/BTF 数据面，配合 `honk` 片段编译 Honk + Doona 管理界面。构建时通过 `EXPECTED_KERNEL=6.18` 校验内核版本；目标平台 Makefile 由 `.config` 中 `CONFIG_TARGET_<board>=y` 推导（此配置为 `qualcommax`），`CONFIG_TESTING_KERNEL=y` 下校验读取该 Makefile 的 `KERNEL_TESTING_PATCHVER`（6.18），而非稳定版 `KERNEL_PATCHVER`（6.12）。测试内核持续更新会引入上游 `config-6.18` 尚未收录的 Kconfig 符号，故构建期在 `include/kernel-defaults.mk` 的 `Kernel/Configure/Default` 注入一次非交互 `make olddefconfig`（`fix_kernel_noninteractive_config()`），避免 `target/linux/compile` 的 `syncconfig` 弹出交互式问答并在 CI 非交互环境下失败。
+- `jdcloud_ipq60xx_libwrt`：LiBwrt 25.12-nss 上游，启用 NSS 硬件加速（`nss` 片段）+ `honk`、`docker_deps`、`proxy`、`istore`。保留 NSS 固件 11.4 + ath11k NSS WiFi offload（参考 Wall-WRT 的 LibWrt 路线），同时由 `honk` 片段开启内核 eBPF 前置、`athena_btf_external` 片段提供 detached BTF；两者分处内核层与数据面，不冲突。
+- `jdcloud_ipq60xx_immwrt_honk`：`laipeng668/immortalwrt` openwrt-25.12 上游（参考 Wall-WRT 已验证方案），保留 NSS 固件 12.5 但关闭 NSS WiFi offload、走普通 ath11k WiFi；测试内核 6.18 提供 eBPF 前置、detached BTF 包提供 CO-RE 数据面，配合 `honk` 片段编译 Honk + Doona 管理界面。构建时通过 `EXPECTED_KERNEL=6.18` 校验内核版本；目标平台 Makefile 由 `.config` 中 `CONFIG_TARGET_<board>=y` 推导（此配置为 `qualcommax`），`CONFIG_TESTING_KERNEL=y` 下校验读取该 Makefile 的 `KERNEL_TESTING_PATCHVER`（6.18），而非稳定版 `KERNEL_PATCHVER`（6.12）。测试内核持续更新会引入上游 `config-6.18` 尚未收录的 Kconfig 符号，故构建期在 `include/kernel-defaults.mk` 的 `Kernel/Configure/Default` 注入一次非交互 `make olddefconfig`（`fix_kernel_noninteractive_config()`），避免 `target/linux/compile` 的 `syncconfig` 弹出交互式问答并在 CI 非交互环境下失败。
 
 构建时会按顺序组合配置：
 
@@ -198,7 +198,8 @@ GitHub Actions 的手动构建也提供 `add_fragments` 与 `remove_fragments` �
 - `vantage` 选择 Vantage 主主题与仪表盘，配套仅包含网络向导和网口配置的 QuickStart。不安装 NetWiz 或完整 QuickStart。主题适配包含 Docker、管控、网络向导和 iStore 的图标，以及 iStore 的四个侧边栏子菜单和顶部标签。此片段需要支持 ucode 主题的 LuCI；本地编译还需 Node.js 22.12 或以上的 22.x 版本及 npm。
 - 两套组合都带 Aurora 备用；两组都不选时使用 Bootstrap。
 - `proxy` 选择代理相关软件包，是否默认包含以各设备的 `CONFIG_FRAGMENTS` 为准。
-- `honk` 选择 honk、luci-app-honk、GeoIP/GeoSite 数据和 eBPF/BTF 依赖，并控制对应 custom_feed 源码同步与配置校验；**4 套配置均默认包含该片段**。内核前置包含 `DEBUG_INFO_BTF`、`BPF_EVENTS`、`CGROUP_BPF`、`XDP_SOCKETS` 等，由 `verify_honk_config()` 在 `make defconfig` 后逐项校验。注意 OpenWrt 上游**不存在** `config KERNEL_BPF`（只有 `KERNEL_BPF_EVENTS` 等），Wall-WRT 的 `CONFIG_KERNEL_BPF` / `BPF_SYSCALL` / `BPF_JIT` / `NET_SCHED` / `NET_CLS_ACT` 都会被 defconfig 丢弃，因此本仓库不写入也不校验这些符号，否则会触发 "make defconfig dropped required Honk/eBPF settings" 而中断编译。可通过 `REMOVE_CONFIG_FRAGMENTS=honk` 移除。
+- `honk` 选择 honk、luci-app-honk、GeoIP/GeoSite 数据和 eBPF/BTF 依赖，并控制对应 custom_feed 源码同步与配置校验；**4 套配置均默认包含该片段**。内核前置包含 `BPF_EVENTS`、`CGROUP_BPF`、`XDP_SOCKETS` 等，由 `verify_honk_config()` 在 `make defconfig` 后逐项校验；BTF 允许「内核内建 `DEBUG_INFO_BTF`」或「detached `vmlinux-btf` 且内建 BTF 已关闭」两种模式。注意 OpenWrt 上游**不存在** `config KERNEL_BPF`（只有 `KERNEL_BPF_EVENTS` 等），Wall-WRT 的 `CONFIG_KERNEL_BPF` / `BPF_SYSCALL` / `BPF_JIT` / `NET_SCHED` / `NET_CLS_ACT` 都会被 defconfig 丢弃，因此本仓库不写入也不校验这些符号，否则会触发 "make defconfig dropped required Honk/eBPF settings" 而中断编译。可通过 `REMOVE_CONFIG_FRAGMENTS=honk` 移除。
+- `athena_btf_external` 仅用于两套雅典娜且**必须排在 `honk` 之后**：上游 `KERNEL_SIZE := 6144k`，`honk` 的 `CONFIG_KERNEL_DEBUG_INFO_BTF=y` 会把 `.BTF` 编进 arm64 `Image`，gzip FIT 超过 6 MiB 导致 `uImage.itb is too big` 而中断 `target/linux/install`。该片段后置关闭 `CONFIG_KERNEL_DEBUG_INFO` / `CONFIG_KERNEL_DEBUG_INFO_BTF`，改用 custom_feed 的 `vmlinux-btf` 包提供 detached `/usr/lib/debug/boot/vmlinux`（Wall-WRT 方案），Honk 的 CO-RE eBPF 仍可加载。S20P 两套分区较大，继续用内核内建 BTF。
 - `daed` 片段保留为可选项，选择 daed、luci-app-daede 和 eBPF/BTF 依赖，按需通过 `ADD_CONFIG_FRAGMENTS=daed` 使用。
 - IPQ60xx / IPQ807x 设备默认额外包含 `nss`。
 - 只有已显式选择 Dockerman 或明确适合运行 Docker 的设备默认包含 `docker_deps`，统一选择 `luci-app-dockerman`、`docker-compose` 及运行依赖，避免 NAND 空间紧张或无 USB 设备被默认加入 Docker 软件包。
