@@ -130,7 +130,6 @@ stage_pre_install_source_fixes() {
     update_default_lan_addr
     update_default_hostname
     update_default_wifi_ssid
-    # fix_mkpkg_format_invalid
     change_cpuusage
     update_tcping
     set_custom_task

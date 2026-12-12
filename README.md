@@ -1,19 +1,6 @@
-## 高质量免费交流群
-
-- [加入 IPQ技术讨论群](https://qm.qq.com/q/v7nMhzB4oU)
-- 该群为普通交流群。
-
-## 高质量付费中转站
-
-- [注册高质量付费中转站](https://api.zipimg.cn/register?aff=LMPJPW5QCLPL)
-- [加入 LiBwrt-Ai学习群](https://qm.qq.com/q/HTa7OiWNCU)
-- 该群为 AI 中转站群。
-
----
-
 # 本仓库说明（龙物 S20P 定制版）
 
-本仓库是 `dqsq2e2/wrt_release` 的定制分支，**只保留龙物 S20P 的 2 套配置**（MT7986A / Filogic 830，2G+128G eMMC，开源/闭源 WiFi 驱动各一套）。京东云雅典娜 AX6600（IPQ6018 / IPQ60xx / NSS / ath11k）两套配置因上游 `KERNEL_SIZE := 6144k` 分区限制导致 FIT 镜像持续超限、编译反复失败，已连同设备支援一并移除。每套配置都只构建**单个设备**，其余机型已移除；仍保留定时监听上游源码变更并自动编译发布的能力。
+本仓库是 `dqsq2e2/wrt_release` 的定制分支，**只保留龙物 S20P 的 2 套配置**（MT7986A / Filogic 830，2G+128G eMMC，开源/闭源 WiFi 驱动各一套）。每套配置都只构建**单个设备**，其余机型已移除；仍保留定时监听上游源码变更并自动编译发布的能力。
 
 精简后仅支持以下 2 套配置：
 
@@ -32,7 +19,7 @@
 
 # 编译指南
 
-本仓库用于按设备配置自动拉取 OpenWrt / ImmortalWrt / LiBwrt 源码、应用自定义补丁与软件包配置，并输出固件到 `firmware/` 目录。
+本仓库用于按设备配置自动拉取 OpenWrt / ImmortalWrt 源码、应用自定义补丁与软件包配置，并输出固件到 `firmware/` 目录。
 
 ## 1. 环境准备
 
@@ -52,8 +39,8 @@ sudo bash -c 'bash <(curl -sL https://build-scripts.immortalwrt.org/init_build_e
 ## 3. 获取源码
 
 ```bash
-git clone https://github.com/fuofox/s20-firmware.git
-cd s20-firmware
+git clone https://github.com/fuofox/LongWu.git
+cd LongWu
 ```
 
 ## 4. 编译用法

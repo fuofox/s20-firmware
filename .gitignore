@@ -1,13 +1,10 @@
 firmware/
 .pc/
-libwrt/
 test/
 imm-798x-23/
 imm-mt798x/
-imm-nss/
 imm-x64/
 lede/
-libwrt/
 immortalwrt/
 immortalwrt-daed/
 immortalwrt-honk/
