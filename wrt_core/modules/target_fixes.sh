@@ -223,9 +223,6 @@ change_dnsmasq2full() {
 
 fix_mk_def_depends() {
     sed -i 's/libustream-mbedtls/libustream-openssl/g' $BUILD_DIR/include/target.mk 2>/dev/null
-    if [ -f $BUILD_DIR/target/linux/qualcommax/Makefile ]; then
-        sed -i 's/wpad-openssl/wpad-mesh-openssl/g' $BUILD_DIR/target/linux/qualcommax/Makefile
-    fi
 }
 
 
@@ -298,8 +295,8 @@ update_default_wifi_ssid() {
     # 1) 闭源 mtwifi (S20P-WIFI-YES)：首次启动由 mtwifi.uc 的
     #    get_band_defaults() 生成 /etc/config/wireless，必须在构建期改源码；
     #    /etc/config/wireless 生成晚于 uci-defaults，运行时改会被覆盖。
-    # 2) 其余 3 套 (mac80211/ath11k)：由 uci-defaults 992_set-wifi-uci.sh
-    #    在首次启动时设置；雅典娜 5.8G 单独命名 XWall-6E。
+    # 2) 开源 mt76 (S20P-WIFI-OPEN)：由 uci-defaults 992_set-wifi-uci.sh
+    #    在首次启动时设置。
     local mtwifi_uc="$BUILD_DIR/package/mtk/applications/mtwifi-cfg-ucode/files/lib/wifi/mtwifi.uc"
     local dat_dir="$BUILD_DIR/package/mtk/drivers/wifi-profile/files/mt7986"
     local count
@@ -331,43 +328,6 @@ update_default_wifi_ssid() {
 }
 
 
-remove_something_nss_kmod() {
-    local ipq_mk_path="$BUILD_DIR/target/linux/qualcommax/Makefile"
-    local target_mks=("$BUILD_DIR/target/linux/qualcommax/ipq60xx/target.mk" "$BUILD_DIR/target/linux/qualcommax/ipq807x/target.mk")
-
-    for target_mk in "${target_mks[@]}"; do
-        if [ -f "$target_mk" ]; then
-            sed -i 's/kmod-qca-nss-crypto//g' "$target_mk"
-        fi
-    done
-
-    if [ -f "$ipq_mk_path" ]; then
-        sed -i '/kmod-qca-nss-drv-eogremgr/d' "$ipq_mk_path"
-        sed -i '/kmod-qca-nss-drv-gre/d' "$ipq_mk_path"
-        sed -i '/kmod-qca-nss-drv-map-t/d' "$ipq_mk_path"
-        sed -i '/kmod-qca-nss-drv-match/d' "$ipq_mk_path"
-        sed -i '/kmod-qca-nss-drv-mirror/d' "$ipq_mk_path"
-        sed -i '/kmod-qca-nss-drv-tun6rd/d' "$ipq_mk_path"
-        sed -i '/kmod-qca-nss-drv-tunipip6/d' "$ipq_mk_path"
-        sed -i '/kmod-qca-nss-drv-vxlanmgr/d' "$ipq_mk_path"
-        sed -i '/kmod-qca-nss-drv-wifi-meshmgr/d' "$ipq_mk_path"
-        sed -i '/kmod-qca-nss-macsec/d' "$ipq_mk_path"
-
-        sed -i 's/automount //g' "$ipq_mk_path"
-        sed -i 's/cpufreq //g' "$ipq_mk_path"
-    fi
-}
-
-
-update_affinity_script() {
-    local affinity_script_dir="$BUILD_DIR/target/linux/qualcommax"
-
-    if [ -d "$affinity_script_dir" ]; then
-        find "$affinity_script_dir" -name "set-irq-affinity" -exec rm -f {} \;
-        find "$affinity_script_dir" -name "smp_affinity" -exec rm -f {} \;
-        install -Dm755 "$BASE_PATH/patches/smp_affinity" "$affinity_script_dir/base-files/etc/init.d/smp_affinity"
-    fi
-}
 
 
 fix_hash_value() {
@@ -398,71 +358,10 @@ apply_hash_fixes() {
 }
 
 
-sync_ath11k_fw_package_names() {
-    # 覆盖后的 Makefile 只提供 *-ddwrt 包名（VIKINGYFY/immortalwrt main），而上游
-    # qualcommax 的 target.mk / image/*.mk 里仍引用旧包名，例如
-    # image/ipq60xx.mk 的 Device/jdcloud_re-cs-02:
-    #   DEVICE_PACKAGES := ipq-wifi-jdcloud_re-cs-02 ath11k-firmware-qcn9074
-    # 该名字会进入 per-device rootfs 的 `apk add`，报
-    # "ath11k-firmware-qcn9074 (no such package): required by: world[...]"。
-    # 从新 Makefile 自动推导 *-ddwrt 包名，同步所有 qualcommax 引用，
-    # 上游若改回普通包名或新增固件变体时无需再改这里。
-    local makefile="$BUILD_DIR/package/firmware/ath11k-firmware/Makefile"
-    local target_dir="$BUILD_DIR/target/linux/qualcommax"
-    local pkg old target_file
-    local -a target_files=()
-
-    [[ -f $makefile && -d $target_dir ]] || return 0
-
-    for target_file in \
-        "$target_dir"/ipq60xx/target.mk \
-        "$target_dir"/ipq807x/target.mk \
-        "$target_dir"/ipq50xx/target.mk \
-        "$target_dir"/image/*.mk; do
-        if [[ -f $target_file ]]; then
-            target_files+=("$target_file")
-        fi
-    done
-    (( ${#target_files[@]} > 0 )) || return 0
-
-    while IFS= read -r pkg; do
-        old="${pkg%-ddwrt}"
-        for target_file in "${target_files[@]}"; do
-            # 右边界排除 '-'，因此不会重复改写已带 -ddwrt 的名字（幂等），
-            # 也不会把 ath11k-firmware-ipq5018-qcn6122 之类变体误改。
-            # 前置 '-'（排除语法）会保留，例如 -ath11k-firmware-ipq6018。
-            sed -i 's/'"$old"'\([^-[:alnum:]_]\|$\)/'"$pkg"'\1/g' "$target_file"
-        done
-    done < <(sed -n 's/^define Package\/\(ath11k-firmware-[[:alnum:]_-]*-ddwrt\)$/\1/p' "$makefile")
-
-    echo "已同步 qualcommax target/image 中的 ath11k 固件依赖为 ddwrt 包名（${#target_files[@]} 个文件）。"
-}
-
-
-update_ath11k_fw() {
-    local makefile="$BUILD_DIR/package/firmware/ath11k-firmware/Makefile"
-    local new_mk="$BASE_PATH/patches/ath11k_fw.mk"
-    local url="https://raw.githubusercontent.com/VIKINGYFY/immortalwrt/refs/heads/main/package/firmware/ath11k-firmware/Makefile"
-
-    if [ -d "$(dirname "$makefile")" ]; then
-        echo "正在更新 ath11k-firmware Makefile..."
-        if ! curl_retry -fsSL -o "$new_mk" "$url"; then
-            echo "错误：从 $url 下载 ath11k-firmware Makefile 失败" >&2
-            exit 1
-        fi
-        if [ ! -s "$new_mk" ]; then
-            echo "错误：下载的 ath11k-firmware Makefile 为空文件" >&2
-            exit 1
-        fi
-        mv -f "$new_mk" "$makefile"
-        sync_ath11k_fw_package_names
-    fi
-}
 
 
 change_cpuusage() {
     local luci_rpc_path="$BUILD_DIR/feeds/luci/modules/luci-base/root/usr/share/rpcd/ucode/luci"
-    local qualcommax_sbin_dir="$BUILD_DIR/target/linux/qualcommax/base-files/sbin"
     local filogic_sbin_dir="$BUILD_DIR/target/linux/mediatek/filogic/base-files/sbin"
 
     if [ -f "$luci_rpc_path" ]; then
@@ -475,31 +374,12 @@ change_cpuusage() {
         rm -f "$old_script_path"
     fi
 
-    if [ -d "$BUILD_DIR/target/linux/qualcommax" ]; then
-        install -Dm755 "$BASE_PATH/patches/cpuusage" "$qualcommax_sbin_dir/cpuusage"
-    fi
     if [ -d "$BUILD_DIR/target/linux/mediatek" ]; then
         install -Dm755 "$BASE_PATH/patches/hnatusage" "$filogic_sbin_dir/cpuusage"
     fi
 }
 
 
-update_nss_pbuf_performance() {
-    local pbuf_path="$BUILD_DIR/package/kernel/mac80211/files/pbuf.uci"
-    if [ -d "$(dirname "$pbuf_path")" ] && [ -f $pbuf_path ]; then
-        sed -i "s/auto_scale '1'/auto_scale 'off'/g" $pbuf_path
-        sed -i "s/scaling_governor 'performance'/scaling_governor 'schedutil'/g" $pbuf_path
-    fi
-}
-
-
-update_nss_diag() {
-    local file="$BUILD_DIR/package/kernel/mac80211/files/nss_diag.sh"
-    if [ -d "$(dirname "$file")" ] && [ -f "$file" ]; then
-        \rm -f "$file"
-        install -Dm755 "$BASE_PATH/patches/nss_diag.sh" "$file"
-    fi
-}
 
 
 fix_compile_coremark() {

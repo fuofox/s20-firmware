@@ -13,8 +13,6 @@ LEGACY_FINGERPRINT_COMMITS=(
 MODELS=(
     S20P-WIFI-YES
     S20P-WIFI-OPEN
-    jdcloud_ipq60xx_libwrt
-    jdcloud_ipq60xx_immwrt_honk
 )
 
 read_ini_value() {

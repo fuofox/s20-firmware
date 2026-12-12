@@ -45,7 +45,7 @@ pin_custom_feed_golang_127() {
     # 要求 Go 1.27：
     #   axonhub 20261211      → go.mod "go 1.27.4"
     #   Xray-core 26.11.9    → go.mod "go >= 1.27"
-    # 二者分别让 S20P-WIFI-YES / jdcloud_ipq60xx_libwrt 在 compile 阶段报
+    # 该修补让 S20P-WIFI-YES 在 compile 阶段报
     # "go: ../../go.mod requires go >= 1.27.x (running go 1.26.11; GOTOOLCHAIN=local)"。
     # 逐包打补丁会反复踩坑，所以扫描整个 custom_feed，把所有仍依赖默认
     # golang/host 的 Go 包统一钉到上游自带的 golang1.27/host；Go 编译器向后
@@ -127,27 +127,6 @@ check_default_settings() {
     fi
 }
 
-
-add_ax6600_led() {
-    local athena_led_dir="$BUILD_DIR/package/emortal/luci-app-athena-led"
-    local repo_url="https://github.com/NONGFAH/luci-app-athena-led.git"
-
-    echo "正在添加 luci-app-athena-led..."
-    rm -rf "$athena_led_dir" 2>/dev/null
-
-    if ! git_retry clone --depth=1 "$repo_url" "$athena_led_dir"; then
-        echo "错误：从 $repo_url 克隆 luci-app-athena-led 仓库失败" >&2
-        exit 1
-    fi
-
-    if [ -d "$athena_led_dir" ]; then
-        chmod +x "$athena_led_dir/root/usr/sbin/athena-led"
-        chmod +x "$athena_led_dir/root/etc/init.d/athena_led"
-    else
-        echo "错误：克隆操作后未找到目录 $athena_led_dir" >&2
-        exit 1
-    fi
-}
 
 
 add_timecontrol() {

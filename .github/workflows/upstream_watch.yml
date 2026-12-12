@@ -10,12 +10,8 @@ on:
     paths:
       - "wrt_core/deconfig/S20P-WIFI-YES.config"
       - "wrt_core/deconfig/S20P-WIFI-OPEN.config"
-      - "wrt_core/deconfig/jdcloud_ipq60xx_libwrt.config"
-      - "wrt_core/deconfig/jdcloud_ipq60xx_immwrt_honk.config"
       - "wrt_core/compilecfg/S20P-WIFI-YES.ini"
       - "wrt_core/compilecfg/S20P-WIFI-OPEN.ini"
-      - "wrt_core/compilecfg/jdcloud_ipq60xx_libwrt.ini"
-      - "wrt_core/compilecfg/jdcloud_ipq60xx_immwrt_honk.ini"
       - "wrt_core/deconfig/compile_base.config"
       - "wrt_core/deconfig/fragments/**"
       - "wrt_core/modules/**"
@@ -37,8 +33,6 @@ on:
         options:
           - S20P-WIFI-YES
           - S20P-WIFI-OPEN
-          - jdcloud_ipq60xx_libwrt
-          - jdcloud_ipq60xx_immwrt_honk
       force_build:
         description: Build even when the fingerprint was already released
         required: true
@@ -79,7 +73,7 @@ jobs:
     if: ${{ needs.detect.outputs.count != '0' }}
     strategy:
       fail-fast: false
-      max-parallel: 4
+      max-parallel: 2
       matrix: ${{ fromJSON(needs.detect.outputs.matrix) }}
     uses: ./.github/workflows/release_wrt.yml
     with:

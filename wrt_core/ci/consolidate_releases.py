@@ -23,8 +23,6 @@ BODY = ROOT / "wrt_core" / "ci" / "release_body.txt"
 MODELS = (
     "S20P-WIFI-YES",
     "S20P-WIFI-OPEN",
-    "jdcloud_ipq60xx_libwrt",
-    "jdcloud_ipq60xx_immwrt_honk",
 )
 GH = os.environ.get("GH_CLI", "gh")
 

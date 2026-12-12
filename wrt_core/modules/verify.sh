@@ -246,9 +246,8 @@ verify_honk_config() {
 
     [[ $enabled == "1" ]] || return 0
 
-    # BTF 有两种合法来源：内核内建 DEBUG_INFO_BTF（S20P），或 IPQ60xx 雅典娜
-    # 因 6144k KERNEL_SIZE 限制改用的 detached vmlinux-btf 包（Wall-WRT 方案）。
-    # 后者必须确认内核内建 BTF 确实被后置片段关掉，否则 FIT 仍会超限。
+    # 当前配置使用内核内建 DEBUG_INFO_BTF；同时保留 detached vmlinux-btf
+    # 兼容分支（要求内建 BTF 已关闭），便于小分区平台按需切换。
     if grep -qxF "CONFIG_PACKAGE_vmlinux-btf=y" "$config_path"; then
         btf_mode=detached
         if grep -qxF "CONFIG_KERNEL_DEBUG_INFO_BTF=y" "$config_path"; then

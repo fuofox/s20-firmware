@@ -12,8 +12,6 @@ on:
         options:
           - S20P-WIFI-YES
           - S20P-WIFI-OPEN
-          - jdcloud_ipq60xx_libwrt
-          - jdcloud_ipq60xx_immwrt_honk
       add_fragments:
         required: false
         description: Add config fragments, comma separated
@@ -285,7 +283,7 @@ jobs:
           bash wrt_core/ci/publish_release.sh "$RELEASE_TAG" ./release_body.txt ./release_files
 
       - name: Prune Old Monitored Releases
-        if: ${{ contains(fromJSON('["S20P-WIFI-YES","S20P-WIFI-OPEN","jdcloud_ipq60xx_libwrt","jdcloud_ipq60xx_immwrt_honk"]'), inputs.model) }}
+        if: ${{ contains(fromJSON('["S20P-WIFI-YES","S20P-WIFI-OPEN"]'), inputs.model) }}
         run: |
           # 只按日聚合 tag（<品牌型号>-<YYYYMMDD>）保留最近 2 天；
           # 旧格式 Release 由 consolidate_releases.py 先迁移资产再删除，避免误删产物。

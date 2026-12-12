@@ -297,12 +297,6 @@ resolve_config_fragments() {
         fi
     done
 
-    for fragment in "${REMOVE_CONFIG_FRAGMENT_LIST[@]}"; do
-        if [[ $fragment == "nss" ]]; then
-            echo "Warning: removing platform fragment 'nss' is high risk." >&2
-        fi
-    done
-
     if fragment_in_list "docker_deps" "${EFFECTIVE_CONFIG_FRAGMENTS[@]}"; then
         DOCKER_STACK_PATCHES_ENABLED=1
     else
@@ -615,9 +609,8 @@ remove_uhttpd_dependency
 
 cd "$BASE_PATH/../$BUILD_DIR"
 source "$BASE_PATH/modules/verify.sh"
-# 从 .config 选中的 CONFIG_TARGET_<board>=y 推导实际平台 Makefile。
-# 精简后同时存在 mediatek(S20P) 与 qualcommax(雅典娜) 机型，硬编码 mediatek
-# 会让 CONFIG_TESTING_KERNEL 校验读到不含 KERNEL_TESTING_PATCHVER 的 Makefile。
+# 从 .config 选中的 CONFIG_TARGET_<board>=y 推导实际平台 Makefile，
+# 避免硬编码 mediatek 导致 CONFIG_TESTING_KERNEL 校验读到错误的 KERNEL_*_PATCHVER。
 target_makefile="target/linux/mediatek/Makefile"
 if [[ -f .config ]]; then
     while IFS= read -r target_board; do

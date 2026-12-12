@@ -130,18 +130,12 @@ stage_pre_install_source_fixes() {
     update_default_lan_addr
     update_default_hostname
     update_default_wifi_ssid
-    remove_something_nss_kmod
-    update_affinity_script
-    update_ath11k_fw
     # fix_mkpkg_format_invalid
     change_cpuusage
     update_tcping
-    add_ax6600_led
     set_custom_task
     apply_passwall_tweaks
-    update_nss_pbuf_performance
     set_build_signature
-    update_nss_diag
     update_menu_location
     fix_compile_coremark
     update_dnsmasq_conf

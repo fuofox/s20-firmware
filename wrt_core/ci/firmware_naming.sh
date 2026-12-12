@@ -3,15 +3,12 @@
 # 例如 LongWu-S20P-ImmortalWrt-Closed-20261211-42
 #
 # 单一数据源：workflow、build.sh、Release 清理逻辑全部从这里取映射，
-# 避免 4 套配置的品牌/类型在多处重复维护。
+# 避免 2 套配置的品牌/类型在多处重复维护。
 
 firmware_brand() {
     case "$1" in
         S20P-WIFI-YES|S20P-WIFI-OPEN)
             printf '%s\n' "LongWu-S20P"
-            ;;
-        jdcloud_ipq60xx_libwrt|jdcloud_ipq60xx_immwrt_honk)
-            printf '%s\n' "JDCloud-Athena"
             ;;
         *)
             echo "Error: unknown firmware model for brand: $1" >&2
@@ -29,12 +26,6 @@ firmware_type() {
         S20P-WIFI-OPEN)
             # VIKINGYFY immortalwrt + 开源 mt76
             printf '%s\n' "ImmortalWrt-Open"
-            ;;
-        jdcloud_ipq60xx_libwrt)
-            printf '%s\n' "LiBwrt"
-            ;;
-        jdcloud_ipq60xx_immwrt_honk)
-            printf '%s\n' "ImmortalWrt"
             ;;
         *)
             echo "Error: unknown firmware model for type: $1" >&2

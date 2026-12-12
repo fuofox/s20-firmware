@@ -41,7 +41,7 @@ jobs:
       - name: Keep Recent Upstream Markers
         run: |
           set -euo pipefail
-          for model in S20P-WIFI-YES S20P-WIFI-OPEN jdcloud_ipq60xx_libwrt jdcloud_ipq60xx_immwrt_honk; do
+          for model in S20P-WIFI-YES S20P-WIFI-OPEN; do
             gh cache list --key "upstream-watch-$model-" --limit 100 --json key,createdAt | \
               jq -r 'sort_by(.createdAt) | reverse | .[5:] | .[].key' | \
               while read -r key; do
@@ -105,7 +105,7 @@ jobs:
         run: |
           set -euo pipefail
           source wrt_core/ci/firmware_naming.sh
-          for model in S20P-WIFI-YES S20P-WIFI-OPEN jdcloud_ipq60xx_libwrt jdcloud_ipq60xx_immwrt_honk; do
+          for model in S20P-WIFI-YES S20P-WIFI-OPEN; do
             match_prefix=$(firmware_release_match_prefix "$model")
             gh release list --limit 100 --json tagName,publishedAt | \
               jq -r --arg p "$match_prefix" \
