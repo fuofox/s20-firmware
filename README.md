@@ -181,7 +181,7 @@ GitHub Actions 的手动构建也提供 `add_fragments` 与 `remove_fragments` �
 
 两套雅典娜配置均针对 IPQ60xx 平台且**只构建雅典娜(02) 单设备** `jdcloud_re-cs-02`：
 - `jdcloud_ipq60xx_libwrt`：LiBwrt 25.12-nss 上游，启用 NSS 硬件加速（`nss` 片段）+ `honk`、`docker_deps`、`proxy`、`istore`。保留 NSS 固件 11.4 + ath11k NSS WiFi offload（参考 Wall-WRT 的 LibWrt 路线），同时由 `honk` 片段开启内核 eBPF/BTF 数据面；两者分处内核层与数据面，不冲突。
-- `jdcloud_ipq60xx_immwrt_honk`：`laipeng668/immortalwrt` openwrt-25.12 上游（参考 Wall-WRT 已验证方案），保留 NSS 固件 12.5 但关闭 NSS WiFi offload、走普通 ath11k WiFi；测试内核 6.18 提供 eBPF/BTF 数据面，配合 `honk` 片段编译 Honk + Doona 管理界面。构建时通过 `EXPECTED_KERNEL=6.18` 校验内核版本；`CONFIG_TESTING_KERNEL=y` 下校验读取目标 Makefile 的 `KERNEL_TESTING_PATCHVER`（6.18），而非稳定版 `KERNEL_PATCHVER`（6.12）。
+- `jdcloud_ipq60xx_immwrt_honk`：`laipeng668/immortalwrt` openwrt-25.12 上游（参考 Wall-WRT 已验证方案），保留 NSS 固件 12.5 但关闭 NSS WiFi offload、走普通 ath11k WiFi；测试内核 6.18 提供 eBPF/BTF 数据面，配合 `honk` 片段编译 Honk + Doona 管理界面。构建时通过 `EXPECTED_KERNEL=6.18` 校验内核版本；目标平台 Makefile 由 `.config` 中 `CONFIG_TARGET_<board>=y` 推导（此配置为 `qualcommax`），`CONFIG_TESTING_KERNEL=y` 下校验读取该 Makefile 的 `KERNEL_TESTING_PATCHVER`（6.18），而非稳定版 `KERNEL_PATCHVER`（6.12）。
 
 构建时会按顺序组合配置：
 

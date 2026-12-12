@@ -12,15 +12,29 @@ allow_arm64_golang_bootstrap() {
 
 
 update_golang() {
-    if [[ -d ./feeds/packages/lang/golang ]]; then
-        echo "正在更新 golang 软件包..."
-        \rm -rf ./feeds/packages/lang/golang
-        if ! git_retry clone --depth 1 -b "$GOLANG_BRANCH" "$GOLANG_REPO" ./feeds/packages/lang/golang; then
-            echo "错误：克隆 golang 仓库 $GOLANG_REPO 失败" >&2
-            exit 1
+    local golang_dir=./feeds/packages/lang/golang
+    [[ -d $golang_dir ]] || return 0
+
+    # 25.12 起上游 packages feed 提供版本化 golang（golang1.26 / golang1.27），
+    # cloudflared / tailscale / telegraf 等使用 PKG_BUILD_DEPENDS:=golang1.27/host。
+    # 整体替换成 sbwml/packages_lang_golang 会删掉这些目录，导致
+    # "No feed for source package 'golang1.27' found" 与缺失的构建依赖，
+    # 编译上述包时报 golang1.27/host 无规则。上游自带版本时保留完整依赖树。
+    if [[ -d $golang_dir/golang1.27 ]]; then
+        echo "上游已提供 golang1.27 构建依赖，跳过 golang feed 整体替换。"
+        if [[ -f $golang_dir/golang/Makefile ]]; then
+            allow_arm64_golang_bootstrap "$golang_dir/golang/Makefile"
         fi
-        allow_arm64_golang_bootstrap ./feeds/packages/lang/golang/golang/Makefile
+        return 0
     fi
+
+    echo "正在更新 golang 软件包..."
+    \rm -rf "$golang_dir"
+    if ! git_retry clone --depth 1 -b "$GOLANG_BRANCH" "$GOLANG_REPO" "$golang_dir"; then
+        echo "错误：克隆 golang 仓库 $GOLANG_REPO 失败" >&2
+        exit 1
+    fi
+    allow_arm64_golang_bootstrap "$golang_dir/golang/Makefile"
 }
 
 

@@ -615,7 +615,18 @@ remove_uhttpd_dependency
 
 cd "$BASE_PATH/../$BUILD_DIR"
 source "$BASE_PATH/modules/verify.sh"
+# 从 .config 选中的 CONFIG_TARGET_<board>=y 推导实际平台 Makefile。
+# 精简后同时存在 mediatek(S20P) 与 qualcommax(雅典娜) 机型，硬编码 mediatek
+# 会让 CONFIG_TESTING_KERNEL 校验读到不含 KERNEL_TESTING_PATCHVER 的 Makefile。
 target_makefile="target/linux/mediatek/Makefile"
+if [[ -f .config ]]; then
+    while IFS= read -r target_board; do
+        if [[ -f "target/linux/$target_board/Makefile" ]]; then
+            target_makefile="target/linux/$target_board/Makefile"
+            break
+        fi
+    done < <(sed -nE 's/^CONFIG_TARGET_([A-Za-z0-9_]+)=y$/\1/p' .config)
+fi
 if [[ $Dev == bq3588c_immwrt ]]; then
     target_makefile="target/linux/rockchip/Makefile"
     patch --batch --forward -p1 -d feeds/luci/applications/luci-app-3ginfo-lite \
