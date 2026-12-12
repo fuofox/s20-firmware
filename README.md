@@ -241,6 +241,8 @@ https://github.com/kenzok8/small-package.git
 
 > 构建期工具链适配：上游 `golang-values.mk` 的 `GO_DEFAULT_VERSION` 仍是 1.26，而 custom_feed 的新版本 Go 包已陆续要求 1.27（`axonhub` 的 `go.mod` 要求 `1.27.4`、`Xray-core 26.11.9` 要求 `1.27`），只写 `PKG_BUILD_DEPENDS:=golang/host` 会解析到 `go-1.26` 并报 "requires go >= 1.27 (running go 1.26.11)"。`wrt_core/modules/package_source_updates.sh` 的 `pin_custom_feed_golang_127()` 在 install feeds 前扫描整个 custom_feed，把所有仍依赖默认 `golang/host` 的 Go 包统一钉到上游自带的 `golang1.27/host`（幂等、上游默认升到 1.27 后自动停用）；`feeds/packages` 的上游包保持原样。
 
+> 构建期固件包名适配：`wrt_core/modules/target_fixes.sh` 的 `update_ath11k_fw()` 会用 `VIKINGYFY/immortalwrt` main 的 Makefile 覆盖 `package/firmware/ath11k-firmware/Makefile`，该版本只提供 `ath11k-firmware-*-ddwrt` 包。上游 qualcommax 的 `ipq60xx/target.mk`、`ipq807x/target.mk` 与 `image/*.mk` 仍引用旧包名（如 `Device/jdcloud_re-cs-02` 的 `DEVICE_PACKAGES := ... ath11k-firmware-qcn9074`），旧名会进入 per-device rootfs 的 `apk add` 并报 "no such package: required by: world[...]"。`sync_ath11k_fw_package_names()` 从新 Makefile 自动推导 `*-ddwrt` 包名并同步全部 qualcommax 引用（幂等、保留排除语法前缀 `-`、不误改 `ipq5018-qcn6122` 等变体）；两套雅典娜 deconfig 的 `CONFIG_TARGET_DEVICE_PACKAGES_*` 与 `CONFIG_PACKAGE_*` 也统一使用 `-ddwrt` 包名。
+
 相关增删和同步逻辑位于 `wrt_core/update.sh` 编排的 `wrt_core/modules/` 静态阶段。配置片段只选择 Kconfig，不负责 clone 仓库、修改 feeds 或安装 feeds。
 
 ## 8. 项目结构说明

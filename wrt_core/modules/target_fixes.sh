@@ -398,12 +398,51 @@ apply_hash_fixes() {
 }
 
 
+sync_ath11k_fw_package_names() {
+    # 覆盖后的 Makefile 只提供 *-ddwrt 包名（VIKINGYFY/immortalwrt main），而上游
+    # qualcommax 的 target.mk / image/*.mk 里仍引用旧包名，例如
+    # image/ipq60xx.mk 的 Device/jdcloud_re-cs-02:
+    #   DEVICE_PACKAGES := ipq-wifi-jdcloud_re-cs-02 ath11k-firmware-qcn9074
+    # 该名字会进入 per-device rootfs 的 `apk add`，报
+    # "ath11k-firmware-qcn9074 (no such package): required by: world[...]"。
+    # 从新 Makefile 自动推导 *-ddwrt 包名，同步所有 qualcommax 引用，
+    # 上游若改回普通包名或新增固件变体时无需再改这里。
+    local makefile="$BUILD_DIR/package/firmware/ath11k-firmware/Makefile"
+    local target_dir="$BUILD_DIR/target/linux/qualcommax"
+    local pkg old target_file
+    local -a target_files=()
+
+    [[ -f $makefile && -d $target_dir ]] || return 0
+
+    for target_file in \
+        "$target_dir"/ipq60xx/target.mk \
+        "$target_dir"/ipq807x/target.mk \
+        "$target_dir"/ipq50xx/target.mk \
+        "$target_dir"/image/*.mk; do
+        if [[ -f $target_file ]]; then
+            target_files+=("$target_file")
+        fi
+    done
+    (( ${#target_files[@]} > 0 )) || return 0
+
+    while IFS= read -r pkg; do
+        old="${pkg%-ddwrt}"
+        for target_file in "${target_files[@]}"; do
+            # 右边界排除 '-'，因此不会重复改写已带 -ddwrt 的名字（幂等），
+            # 也不会把 ath11k-firmware-ipq5018-qcn6122 之类变体误改。
+            # 前置 '-'（排除语法）会保留，例如 -ath11k-firmware-ipq6018。
+            sed -i 's/'"$old"'\([^-[:alnum:]_]\|$\)/'"$pkg"'\1/g' "$target_file"
+        done
+    done < <(sed -n 's/^define Package\/\(ath11k-firmware-[[:alnum:]_-]*-ddwrt\)$/\1/p' "$makefile")
+
+    echo "已同步 qualcommax target/image 中的 ath11k 固件依赖为 ddwrt 包名（${#target_files[@]} 个文件）。"
+}
+
+
 update_ath11k_fw() {
     local makefile="$BUILD_DIR/package/firmware/ath11k-firmware/Makefile"
     local new_mk="$BASE_PATH/patches/ath11k_fw.mk"
     local url="https://raw.githubusercontent.com/VIKINGYFY/immortalwrt/refs/heads/main/package/firmware/ath11k-firmware/Makefile"
-    local ipq60_target="$BUILD_DIR/target/linux/qualcommax/ipq60xx/target.mk"
-    local ipq807_target="$BUILD_DIR/target/linux/qualcommax/ipq807x/target.mk"
 
     if [ -d "$(dirname "$makefile")" ]; then
         echo "正在更新 ath11k-firmware Makefile..."
@@ -416,18 +455,7 @@ update_ath11k_fw() {
             exit 1
         fi
         mv -f "$new_mk" "$makefile"
-
-        if [ -f "$ipq60_target" ]; then
-            sed -i 's/ath11k-firmware-ipq6018\([^-[:alnum:]_]\|$\)/ath11k-firmware-ipq6018-ddwrt\1/g' "$ipq60_target"
-        fi
-
-        if [ -f "$ipq807_target" ]; then
-            sed -i 's/ath11k-firmware-ipq8074\([^-[:alnum:]_]\|$\)/ath11k-firmware-ipq8074-ddwrt\1/g' "$ipq807_target"
-        fi
-
-        if [ -f "$ipq60_target" ] || [ -f "$ipq807_target" ]; then
-            echo "已同步 ipq60xx/ipq807x ath11k 固件依赖为 ddwrt 包名。"
-        fi
+        sync_ath11k_fw_package_names
     fi
 }
 
