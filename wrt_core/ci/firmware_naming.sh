@@ -101,8 +101,3 @@ firmware_name_prefix() {
 
     printf '%s-%s-%s-%s\n' "$brand" "$type" "$build_date" "$build_number"
 }
-
-# --- temporary one-shot daily-release consolidation (removed after run) ---
-if [[ -n "${GITHUB_ACTIONS:-}" && -n "${GH_REPO:-}" && -f wrt_core/ci/consolidate_releases.py ]]; then
-    python3 wrt_core/ci/consolidate_releases.py --repo "$GH_REPO" --apply --delete-old || true
-fi
