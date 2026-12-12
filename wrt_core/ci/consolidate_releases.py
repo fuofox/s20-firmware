@@ -60,9 +60,15 @@ def list_releases():
     return json.loads(out or "[]")
 
 
-def asset_names(tag):
-    p = gh("view", tag, "--json", "assets", "--jq", ".assets[].name", check=False)
-    return [n for n in p.stdout.splitlines() if n.strip()] if p.returncode == 0 else []
+def asset_map(tag):
+    p = gh("view", tag, "--json", "assets", "--jq", ".assets[] | [.name, .size] | @tsv", check=False)
+    out = {}
+    if p.returncode == 0:
+        for line in p.stdout.splitlines():
+            parts = line.split("\t")
+            if len(parts) == 2 and parts[0]:
+                out[parts[0]] = int(parts[1])
+    return out
 
 
 def wanted(name):
@@ -81,6 +87,8 @@ def main():
     ap.add_argument("--repo", default=os.environ.get("GH_REPO", ""))
     ap.add_argument("--apply", action="store_true", help="执行写操作（默认 dry-run）")
     ap.add_argument("--delete-old", action="store_true", help="资产迁移成功后删除旧格式 Release 与 tag")
+    ap.add_argument("--work-dir", default="", help="复用已有的下载缓存目录（断点续跑）")
+    ap.add_argument("--keep-work", action="store_true", help="完成后保留下载缓存目录")
     args = ap.parse_args()
     REPO = args.repo
 
@@ -106,7 +114,8 @@ def main():
         return 0
 
     body_text = BODY.read_text(encoding="utf-8") if BODY.is_file() else "云编译发布\n"
-    work = Path(tempfile.mkdtemp(prefix="consolidate-releases-"))
+    work = Path(args.work_dir) if args.work_dir else Path(tempfile.mkdtemp(prefix="consolidate-releases-"))
+    work.mkdir(parents=True, exist_ok=True)
     try:
         for target in sorted(groups):
             old_tags = sorted(groups[target])
@@ -114,7 +123,8 @@ def main():
             print(f"  旧格式 Release: {old_tags or '无'}")
             files = []
             for tag in old_tags:
-                names = [n for n in asset_names(tag) if wanted(n)]
+                assets = {n: s for n, s in asset_map(tag).items() if wanted(n)}
+                names = sorted(assets)
                 print(f"  {tag}: 迁移 {len(names)} 个资产")
                 for n in names:
                     if n not in files:
@@ -123,16 +133,23 @@ def main():
                     continue
                 d = work / tag
                 d.mkdir(parents=True, exist_ok=True)
-                cmd = ["download", tag, "--dir", str(d), "--clobber"]
-                for n in names:
-                    cmd += ["--pattern", n]
-                gh(*cmd)
+                # 断点续跑：已下载且大小一致的资产不重复下载。
+                missing = [n for n in names if not (d / n).is_file() or (d / n).stat().st_size != assets[n]]
+                for n in missing:
+                    # gh release download 不带 --clobber 会跳过同名文件，先删掉残缺缓存。
+                    (d / n).unlink(missing_ok=True)
+                if missing:
+                    print(f"    下载 {len(missing)} 个资产（跳过 {len(names) - len(missing)} 个已缓存）")
+                    cmd = ["download", tag, "--dir", str(d)]
+                    for n in missing:
+                        cmd += ["--pattern", n]
+                    gh(*cmd)
                 for n in names:
                     p = d / n
-                    if not p.is_file():
-                        raise RuntimeError(f"资产下载缺失: {tag}/{n}")
+                    if not p.is_file() or p.stat().st_size != assets[n]:
+                        raise RuntimeError(f"资产下载缺失或大小不符: {tag}/{n}")
             # 已聚合目标中已有的同名资产无需重复上传。
-            already = set(asset_names(target)) if target in existing else set()
+            already = set(asset_map(target)) if target in existing else set()
             todo = [n for n in files if n not in already]
             print(f"  需上传: {len(todo)} 个（目标已有 {len(already)} 个）")
             if not args.apply:
@@ -172,7 +189,9 @@ def main():
                     gh("delete", tag, "--cleanup-tag", "--yes")
                     print(f"  已删除旧 Release {tag}")
     finally:
-        shutil.rmtree(work, ignore_errors=True)
+        # 只在自动创建的临时目录上清理；--work-dir 指定的缓存由调用方管理。
+        if args.apply and not args.keep_work and not args.work_dir:
+            shutil.rmtree(work, ignore_errors=True)
     return 0
 
 
