@@ -124,6 +124,7 @@ stage_pre_install_source_fixes() {
     restrict_x64_node_host_binary
     change_dnsmasq2full
     fix_mk_def_depends
+    fix_kernel_noninteractive_config
 
     update_default_lan_addr
     update_default_hostname

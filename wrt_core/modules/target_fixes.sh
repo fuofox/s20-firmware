@@ -238,6 +238,39 @@ fix_kconfig_recursive_dependency() {
 }
 
 
+fix_kernel_noninteractive_config() {
+    # Kernel/Configure/Default 只是把 .config.set 复制成 .config，不会调用
+    # olddefconfig。testing kernel 6.18.66 新增的 Kconfig 符号（如 ARM64_BRBE）
+    # 未在 target/linux/*/config-6.18 中定义时，target/linux/compile 触发的
+    # syncconfig 会打印 "Restart config..." 并进入交互式问答，CI 读到 EOF
+    # 后以 "scripts/kconfig/Makefile:85: syncconfig Error 1" 失败。
+    # 注入一次非交互 olddefconfig，让新增符号按默认值落到内核 .config。
+    local defaults_mk="$BUILD_DIR/include/kernel-defaults.mk"
+    [ -f "$defaults_mk" ] || return 0
+
+    if ! python3 - "$defaults_mk" <<'PY'
+import pathlib
+import sys
+
+path = pathlib.Path(sys.argv[1])
+text = path.read_text(encoding="utf-8")
+needle = "\t$(_SINGLE)$(KERNEL_MAKE) olddefconfig"
+if needle in text:
+    sys.exit(0)
+marker = "\tgrep '=[ym]' $(LINUX_DIR)/.config.set"
+if marker not in text:
+    print("Warning: kernel-defaults.mk Configure marker not found; skip olddefconfig injection", file=sys.stderr)
+    sys.exit(0)
+path.write_text(text.replace(marker, needle + "\n" + marker, 1), encoding="utf-8")
+PY
+    then
+        echo "警告：注入内核 olddefconfig 失败，继续构建" >&2
+        return 0
+    fi
+    echo "已为内核配置阶段注入非交互 olddefconfig。"
+}
+
+
 update_default_lan_addr() {
     local CFG_PATH="$BUILD_DIR/package/base-files/files/bin/config_generate"
     if [ -f $CFG_PATH ]; then
