@@ -229,8 +229,6 @@ verify_honk_config() {
         CONFIG_PACKAGE_v2ray-geoip=y
         CONFIG_PACKAGE_v2ray-geosite=y
         CONFIG_BPF_TOOLCHAIN_HOST=y
-        CONFIG_KERNEL_DEBUG_INFO=y
-        CONFIG_KERNEL_DEBUG_INFO_BTF=y
         CONFIG_KERNEL_BPF_EVENTS=y
         CONFIG_KERNEL_CGROUPS=y
         CONFIG_KERNEL_CGROUP_BPF=y
@@ -244,8 +242,24 @@ verify_honk_config() {
         CONFIG_PACKAGE_ip-full=y
     )
     local missing_symbols=()
+    local btf_mode=builtin
 
     [[ $enabled == "1" ]] || return 0
+
+    # BTF 有两种合法来源：内核内建 DEBUG_INFO_BTF（S20P），或 IPQ60xx 雅典娜
+    # 因 6144k KERNEL_SIZE 限制改用的 detached vmlinux-btf 包（Wall-WRT 方案）。
+    # 后者必须确认内核内建 BTF 确实被后置片段关掉，否则 FIT 仍会超限。
+    if grep -qxF "CONFIG_PACKAGE_vmlinux-btf=y" "$config_path"; then
+        btf_mode=detached
+        if grep -qxF "CONFIG_KERNEL_DEBUG_INFO_BTF=y" "$config_path"; then
+            printf 'Error: detached BTF selected but kernel DEBUG_INFO_BTF is still enabled (fragment order?)\n' >&2
+            return 1
+        fi
+    else
+        required_symbols+=(CONFIG_KERNEL_DEBUG_INFO=y CONFIG_KERNEL_DEBUG_INFO_BTF=y)
+    fi
+    echo "Honk BTF source: $btf_mode"
+
     for symbol in "${required_symbols[@]}"; do
         if ! grep -qxF "$symbol" "$config_path"; then
             missing_symbols+=("$symbol")
