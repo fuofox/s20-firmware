@@ -113,7 +113,7 @@ GitHub Actions 的手动构建也提供 `add_fragments` 与 `remove_fragments` �
 - ccache 上限为 2 GiB；普通 Build 产物只保留 3 天。
 - `S20P-WIFI-YES` 和 `S20P-WIFI-OPEN` 不再额外打包所有 kmod，避免在固件之外再次生成大型重复归档；两套雅典娜配置仍保留 kmod 归档。
 - Release 上传后执行 `make clean` 并删除目标构建目录、目标 staging、`bin` 和临时发布目录，但保留可复用的 host/toolchain 缓存。
-- 监听配置各保留最近 2 个 Release；维护任务清理过期普通缓存和已完成的工作流记录，并为每个配置保留最近 5 个成功指纹标记。
+- 每个品牌型号保留最近 2 个日聚合 Release；维护任务清理过期普通缓存和已完成的工作流记录，并为每个配置保留最近 5 个成功指纹标记。
 
 ### 固件产物命名
 
@@ -130,7 +130,8 @@ GitHub Actions 的手动构建也提供 `add_fragments` 与 `remove_fragments` �
 
 - **固件文件**：`firmware/` 下的镜像与 manifest 重命名为 `<前缀>-<镜像类型后缀>`，保留上游的 `squashfs-sysupgrade` / `squashfs-factory` / `initramfs-kernel` / `fip` 等标识，例如 `...-42-squashfs-sysupgrade.bin`；设备 manifest 为 `<前缀>.manifest`。
 - **UART 救砖 BL2 精简**：上游 ATF 在 `mediatek/filogic` 下会一次性生成 8 个 `*-ram-*-bl2.bin`（4 种 SoC × 不同 DDR 类型，供 `mtk_uartboot` 经串口载入片内 SRAM 救砖用），它们不是固件镜像且 BL2 内含 DDR 初始化代码，必须匹配 SoC/DDR。`wrt_core/modules/image_build.sh` 的 `prune_uartboot_bl2_artifacts()` 在 CI 收集后只保留与龙物 S20P（MT7986A / DDR4）匹配的 `mt7986-ram-ddr4-bl2.bin`，改名为 `mt7986-uartboot-bl2.bin`，最终产物为 `<前缀>-uartboot-bl2.bin`；其余 7 个不进 Release，两套雅典娜配置不产生此类文件、直接跳过。本地构建不注入 `FIRMWARE_NAME_PREFIX`，保持上游原始文件名不变。正常 sysupgrade 不需要这个文件。
-- **Release tag 与标题**：直接使用该前缀；按 `<品牌型号>-<固件类型>-` 前缀匹配并保留最近 2 个 Release，同时兼容旧格式 `<日期>_<model>` 的历史 tag。
+- **Release tag 与标题**：按 **品牌-型号-时间** 命名为 `<品牌型号>-<YYYYMMDD>`（如 `LongWu-S20P-20261212`），**不含固件类型与构建编号**。同一天、同一品牌型号的多套配置（如 `ImmortalWrt-Closed` / `ImmortalWrt-Open`，或 `LiBwrt` / `ImmortalWrt`）全部上传到同一个 Release 的 Assets，靠固件文件名里的类型与构建编号区分。`wrt_core/ci/publish_release.sh` 负责幂等创建与并发上传，Release 说明统一取自静态文件 `wrt_core/ci/release_body.txt`（只写通用信息，**不列插件说明**）。按 `<品牌型号>-` 前缀只保留最近 2 个日期的聚合 Release。
+- **旧格式迁移**：`wrt_core/ci/consolidate_releases.py` 把历史「一次构建一个 Release」的资产迁移到对应的日聚合 Release，确认迁移成功后才删除旧 Release 与 tag；维护任务每次自动执行，也可本地用 `--repo <owner/repo> --apply --delete-old` 手动运行（默认 dry-run）。
 - **Actions artifact 名**：直接使用该前缀。
 - **kmod 归档**：`<前缀>-kmods.tar.gz`（仅两套雅典娜配置生成）。
 
