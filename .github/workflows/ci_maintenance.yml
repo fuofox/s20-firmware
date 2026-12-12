@@ -94,16 +94,22 @@ jobs:
           echo "Deleted $deleted_count workflow runs."
           echo "- Deleted workflow runs: $deleted_count" >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Consolidate Daily Releases
+        run: |
+          set -euo pipefail
+          # 兼容旧格式 Release（一次构建一个 tag）：先把固件资产迁移到
+          # <品牌型号>-<YYYYMMDD> 的日聚合 Release，再删除旧 Release 与 tag。
+          python3 wrt_core/ci/consolidate_releases.py --repo "$GITHUB_REPOSITORY" --apply --delete-old
+
       - name: Keep Recent Monitored Releases
         run: |
           set -euo pipefail
           source wrt_core/ci/firmware_naming.sh
           for model in S20P-WIFI-YES S20P-WIFI-OPEN jdcloud_ipq60xx_libwrt jdcloud_ipq60xx_immwrt_honk; do
-            match_prefix=$(firmware_match_prefix "$model")
-            # 同时兼容旧格式 tag（<日期>_<model>），避免历史 Release 残留。
+            match_prefix=$(firmware_release_match_prefix "$model")
             gh release list --limit 100 --json tagName,publishedAt | \
-              jq -r --arg p "$match_prefix" --arg suffix "_$model" \
-                'sort_by(.publishedAt) | reverse | map(select((.tagName | startswith($p)) or (.tagName | endswith($suffix)))) | .[2:] | .[].tagName' | \
+              jq -r --arg p "$match_prefix" \
+                'map(select(.tagName | test("^" + $p + "[0-9]{8}$"))) | sort_by(.publishedAt) | reverse | .[2:] | .[].tagName' | \
               while read -r tag; do
                 if [[ -n "$tag" ]]; then
                   echo "Deleting release: $tag"
