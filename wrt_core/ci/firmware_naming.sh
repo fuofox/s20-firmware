@@ -44,11 +44,37 @@ firmware_type() {
 }
 
 # 用于按前缀匹配本机型的历史 Release（不含日期与构建编号）。
+# 仅用于识别旧格式 tag（品牌型号-固件类型-日期-构建编号）。
 firmware_match_prefix() {
     local brand type
     brand=$(firmware_brand "$1") || return 1
     type=$(firmware_type "$1") || return 1
     printf '%s-%s-\n' "$brand" "$type"
+}
+
+# 日聚合 Release 的 tag / 标题：品牌型号-YYYYMMDD（即「品牌-型号-时间」）。
+# 同一天、同一品牌型号的所有固件产物统一放进这一个 Release 的 Assets。
+firmware_release_tag() {
+    local model=$1
+    local build_date=${2:-${FIRMWARE_DATE:-}}
+    local brand
+
+    brand=$(firmware_brand "$model") || return 1
+    if [[ -z $build_date ]]; then
+        build_date=$(TZ=UTC-8 date +"%Y%m%d")
+    fi
+    if [[ ! $build_date =~ ^[0-9]{8}$ ]]; then
+        echo "Error: invalid firmware build date: $build_date" >&2
+        return 1
+    fi
+    printf '%s-%s\n' "$brand" "$build_date"
+}
+
+# 用于按前缀匹配日聚合 Release（品牌型号-）。
+firmware_release_match_prefix() {
+    local brand
+    brand=$(firmware_brand "$1") || return 1
+    printf '%s-\n' "$brand"
 }
 
 # 完整前缀：品牌型号-固件类型-YYYYMMDD-构建编号
