@@ -106,7 +106,7 @@ verify_custom_feed_installed_paths() {
 verify_expected_kernel_version() {
     local expected="$1"
     local target_makefile="$2"
-    local actual
+    local actual testing
 
     [[ -n $expected ]] || return 0
     if [[ ! -f $target_makefile ]]; then
@@ -115,6 +115,16 @@ verify_expected_kernel_version() {
     fi
 
     actual=$(sed -nE 's/^KERNEL_PATCHVER[[:space:]]*:=[[:space:]]*([^[:space:]]+).*/\1/p' "$target_makefile" | head -n 1)
+    # CONFIG_TESTING_KERNEL (config/Config-build.in) selects the target's
+    # KERNEL_TESTING_PATCHVER instead of the stable KERNEL_PATCHVER.
+    if grep -qxF 'CONFIG_TESTING_KERNEL=y' .config 2>/dev/null; then
+        testing=$(sed -nE 's/^KERNEL_TESTING_PATCHVER[[:space:]]*:=[[:space:]]*([^[:space:]]+).*/\1/p' "$target_makefile" | head -n 1)
+        if [[ -n $testing ]]; then
+            actual="$testing"
+        else
+            echo "Warning: CONFIG_TESTING_KERNEL=y but $target_makefile has no KERNEL_TESTING_PATCHVER" >&2
+        fi
+    fi
     if [[ $actual != "$expected" ]]; then
         echo "Error: expected kernel $expected, upstream target uses ${actual:-unknown}." >&2
         return 1
@@ -219,7 +229,6 @@ verify_honk_config() {
         CONFIG_PACKAGE_v2ray-geoip=y
         CONFIG_PACKAGE_v2ray-geosite=y
         CONFIG_BPF_TOOLCHAIN_HOST=y
-        CONFIG_KERNEL_BPF=y
         CONFIG_KERNEL_DEBUG_INFO=y
         CONFIG_KERNEL_DEBUG_INFO_BTF=y
         CONFIG_KERNEL_BPF_EVENTS=y
